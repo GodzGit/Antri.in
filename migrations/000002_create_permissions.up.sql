@@ -1,0 +1,4 @@
+CREATE TABLE permissions (
+    id BIGSERIAL PRIMARY KEY,
+    nama VARCHAR(100) UNIQUE NOT NULL
+);

@@ -48,11 +48,13 @@ Proyek ini menggunakan pola Clean Architecture dengan pembagian utama berikut:
    docker compose up -d --build
    ```
 
-3. Terapkan migrasi skema PostgreSQL:
+3. Terapkan migrasi skema PostgreSQL dengan menjalankan seluruh file `.up.sql` secara berurutan:
 
    ```bash
-   docker exec -i antriin-postgres psql -U postgres -d antriin < migrations/000001_init_schema.up.sql
+   docker exec -i antriin-postgres sh -c 'for f in /migrations/*.up.sql; do psql -U postgres -d antriin -f "$f"; done'
    ```
+
+   Catatan: Perintah ini menjalankan seluruh file migrasi `.up.sql` yang tersedia di folder `/migrations/` dalam container Docker.
 
 4. API tersedia di `http://localhost:3000`.
 
@@ -69,10 +71,12 @@ docker compose down
 
 - Go 1.22 atau lebih baru
 - PostgreSQL, MongoDB, dan Redis
+- [golang-migrate](https://github.com/golang-migrate/migrate)
 
 ### Langkah
 
 1. Buat database PostgreSQL bernama `antriin`.
+
 2. Salin konfigurasi contoh, lalu isi kredensial lokal:
 
    ```bash
@@ -80,11 +84,14 @@ docker compose down
    ```
 
    Pastikan nilai `DB_USER`, `DB_PASSWORD`, dan host/port service sesuai dengan lingkunganmu.
-3. Terapkan migrasi:
+
+3. Terapkan migrasi menggunakan tool `migrate`:
 
    ```bash
-   psql -U postgres -d antriin -f migrations/000001_init_schema.up.sql
+   migrate -path migrations -database "postgres://postgres:password_kamu@localhost:5432/antriin?sslmode=disable" up
    ```
+
+   Sesuaikan username, password, host, dan nama database PostgreSQL dengan konfigurasi lokalmu.
 
 4. Unduh dependency dan jalankan API:
 
