@@ -241,3 +241,131 @@ func (r *UserRepository) ExistsByEmail(ctx context.Context, email string) (bool,
 
 	return exists, nil
 }
+
+// IsActive mengembalikan status aktif akun. Dipakai middleware.Auth pada SETIAP request
+// supaya akun yang dinonaktifkan admin langsung ditolak tanpa menunggu access token kedaluwarsa.
+// Mengembalikan pgx.ErrNoRows (dibungkus) jika user tidak ada.
+func (r *UserRepository) IsActive(ctx context.Context, userID int64) (bool, error) {
+	query := `SELECT is_active FROM users WHERE id = $1`
+
+	var active bool
+	if err := r.db.QueryRow(ctx, query, userID).Scan(&active); err != nil {
+		return false, fmt.Errorf("gagal memeriksa status akun: %w", err)
+	}
+
+	return active, nil
+}
+
+// LockActiveAdmins mengunci (SELECT ... FOR UPDATE) seluruh baris admin yang aktif dan
+// mengembalikan ID-nya. Harus dipanggil di dalam transaksi.
+//
+// Pengunci diurutkan berdasarkan id supaya dua transaksi yang berjalan bersamaan selalu
+// mengantre dengan urutan yang sama (tidak saling menunggu / deadlock). PostgreSQL tidak
+// mengizinkan FOR UPDATE bersama COUNT(*), jadi jumlah admin dihitung dari panjang hasil.
+func (r *UserRepository) LockActiveAdmins(ctx context.Context) ([]int64, error) {
+	query := `
+		SELECT u.id
+		FROM users u
+		JOIN roles r ON r.id = u.role_id
+		WHERE r.nama = $1 AND u.is_active
+		ORDER BY u.id
+		FOR UPDATE OF u
+	`
+
+	rows, err := r.db.Query(ctx, query, model.RoleAdmin)
+	if err != nil {
+		return nil, fmt.Errorf("gagal mengunci admin aktif: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("gagal scan id admin: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("kesalahan saat iterasi admin aktif: %w", err)
+	}
+
+	return ids, nil
+}
+
+// AccountTx adalah kumpulan operasi user dan refresh token yang dijalankan di DALAM satu
+// transaksi database. Service memakainya lewat AccountTxManager.InTx sehingga service tidak
+// perlu mengenal pgx.Tx, dan mudah diganti dengan fake saat unit test.
+type AccountTx interface {
+	// Refresh token.
+	FindTokenByHashForUpdate(ctx context.Context, tokenHash string) (*model.RefreshToken, error)
+	RevokeToken(ctx context.Context, tokenHash string) error
+	CreateToken(ctx context.Context, token *model.RefreshToken) error
+	RevokeAllTokensByUserID(ctx context.Context, userID int64) error
+
+	// User.
+	LockActiveAdmins(ctx context.Context) ([]int64, error)
+	FindUserDetailByID(ctx context.Context, id int64) (*model.UserResponse, error)
+	UpdateUserRole(ctx context.Context, id, roleID int64) error
+	UpdateUserStatus(ctx context.Context, id int64, isActive bool) error
+}
+
+// AccountTxManager menjalankan fungsi di dalam satu transaksi dengan akses ke AccountTx.
+type AccountTxManager struct {
+	tx     *TxManager
+	users  *UserRepository
+	tokens *TokenRepository
+}
+
+// NewAccountTxManager membuat AccountTxManager dari TxManager dan repository user serta token.
+func NewAccountTxManager(tx *TxManager, users *UserRepository, tokens *TokenRepository) *AccountTxManager {
+	return &AccountTxManager{tx: tx, users: users, tokens: tokens}
+}
+
+// InTx menjalankan fn dalam satu transaksi. fn mengembalikan nil -> COMMIT, error -> ROLLBACK.
+func (m *AccountTxManager) InTx(ctx context.Context, fn func(AccountTx) error) error {
+	return m.tx.WithTx(ctx, func(tx pgx.Tx) error {
+		return fn(&accountTx{
+			users:  m.users.WithTx(tx),
+			tokens: m.tokens.WithTx(tx),
+		})
+	})
+}
+
+// accountTx adalah AccountTx yang seluruh query-nya memakai koneksi transaksi yang sama.
+type accountTx struct {
+	users  *UserRepository
+	tokens *TokenRepository
+}
+
+func (a *accountTx) FindTokenByHashForUpdate(ctx context.Context, tokenHash string) (*model.RefreshToken, error) {
+	return a.tokens.FindByHashForUpdate(ctx, tokenHash)
+}
+
+func (a *accountTx) RevokeToken(ctx context.Context, tokenHash string) error {
+	return a.tokens.Revoke(ctx, tokenHash)
+}
+
+func (a *accountTx) CreateToken(ctx context.Context, token *model.RefreshToken) error {
+	return a.tokens.Create(ctx, token)
+}
+
+func (a *accountTx) RevokeAllTokensByUserID(ctx context.Context, userID int64) error {
+	return a.tokens.RevokeAllByUserID(ctx, userID)
+}
+
+func (a *accountTx) LockActiveAdmins(ctx context.Context) ([]int64, error) {
+	return a.users.LockActiveAdmins(ctx)
+}
+
+func (a *accountTx) FindUserDetailByID(ctx context.Context, id int64) (*model.UserResponse, error) {
+	return a.users.FindDetailByID(ctx, id)
+}
+
+func (a *accountTx) UpdateUserRole(ctx context.Context, id, roleID int64) error {
+	return a.users.UpdateRole(ctx, id, roleID)
+}
+
+func (a *accountTx) UpdateUserStatus(ctx context.Context, id int64, isActive bool) error {
+	return a.users.UpdateStatus(ctx, id, isActive)
+}
