@@ -49,7 +49,20 @@ func NewAuthService(
 	}
 }
 
+// Register godoc
+//
 // Register mendaftarkan akun baru untuk publik secara mandiri dengan role default 'pengunjung'.
+//
+// @Summary      Daftar akun baru
+// @Description  Pendaftaran mandiri oleh publik. Akun otomatis berperan "pengunjung" dan berstatus aktif.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.RegisterRequest  true  "Data pendaftaran"
+// @Success      201   {object}  model.WebResponse{data=model.UserResponse}
+// @Failure      400   {object}  model.ErrorResponse  "Body tidak valid atau gagal validasi"
+// @Failure      409   {object}  model.ErrorResponse  "Email sudah terdaftar"
+// @Router       /auth/register [post]
 func (s *AuthService) Register(c *fiber.Ctx) error {
 	var req model.RegisterRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -112,7 +125,21 @@ func (s *AuthService) Register(c *fiber.Ctx) error {
 	return helper.Created(c, "registrasi berhasil", res)
 }
 
+// Login godoc
+//
 // Login memverifikasi kredensial pengguna dan mengembalikan access token serta refresh token.
+//
+// @Summary      Login
+// @Description  Menukar email dan password dengan access token (JWT) serta refresh token. Gunakan access token pada tombol Authorize (Bearer).
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.LoginRequest  true  "Kredensial"
+// @Success      200   {object}  model.WebResponse{data=model.TokenResponse}
+// @Failure      400   {object}  model.ErrorResponse  "Body tidak valid atau gagal validasi"
+// @Failure      401   {object}  model.ErrorResponse  "Email atau password salah"
+// @Failure      403   {object}  model.ErrorResponse  "Akun dinonaktifkan"
+// @Router       /auth/login [post]
 func (s *AuthService) Login(c *fiber.Ctx) error {
 	var req model.LoginRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -198,9 +225,24 @@ func (s *AuthService) Login(c *fiber.Ctx) error {
 	return helper.Success(c, "login berhasil", tokenResp)
 }
 
+// RefreshToken godoc
+//
 // RefreshToken memperbarui access token dan refresh token (rotasi token) menggunakan transaksi atomik.
 // Menggunakan SELECT FOR UPDATE untuk mencegah race condition saat dua request bersamaan mencoba
 // menggunakan refresh token yang sama — hanya satu yang dapat berhasil melakukan rotasi.
+//
+// @Summary      Perbarui token
+// @Description  Menukar refresh token dengan access token dan refresh token baru (rotasi). Refresh token lama langsung tidak berlaku, jadi pemakaian ulang ditolak.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.RefreshTokenRequest  true  "Refresh token"
+// @Success      200   {object}  model.WebResponse{data=model.TokenResponse}
+// @Failure      400   {object}  model.ErrorResponse  "Body tidak valid atau gagal validasi"
+// @Failure      401   {object}  model.ErrorResponse  "Refresh token tidak ditemukan, dicabut, atau kedaluwarsa"
+// @Failure      403   {object}  model.ErrorResponse  "Akun dinonaktifkan"
+// @Failure      404   {object}  model.ErrorResponse  "Pengguna tidak ditemukan"
+// @Router       /auth/refresh [post]
 func (s *AuthService) RefreshToken(c *fiber.Ctx) error {
 	var req model.RefreshTokenRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -338,7 +380,23 @@ func (s *AuthService) RefreshToken(c *fiber.Ctx) error {
 	return helper.Success(c, "token berhasil diperbarui", tokenResp)
 }
 
+// Logout godoc
+//
 // Logout mencabut refresh token user yang sedang login.
+//
+// @Summary      Logout
+// @Description  Mencabut refresh token milik pengguna yang sedang login. Token milik pengguna lain ditolak.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.LogoutRequest  true  "Refresh token yang dicabut"
+// @Success      200   {object}  model.WebResponse
+// @Failure      400   {object}  model.ErrorResponse  "Body tidak valid atau gagal validasi"
+// @Failure      401   {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403   {object}  model.ErrorResponse  "Akun dinonaktifkan atau refresh token bukan milik pengguna ini"
+// @Failure      404   {object}  model.ErrorResponse  "Refresh token tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /auth/logout [post]
 func (s *AuthService) Logout(c *fiber.Ctx) error {
 	var req model.LogoutRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -382,7 +440,20 @@ func (s *AuthService) Logout(c *fiber.Ctx) error {
 	return helper.Success(c, "logout berhasil", nil)
 }
 
+// Me godoc
+//
 // Me mengembalikan profil detail pengguna yang sedang login.
+//
+// @Summary      Profil saya
+// @Description  Mengembalikan profil pengguna yang sedang login beserta nama role-nya.
+// @Tags         auth
+// @Produce      json
+// @Success      200  {object}  model.WebResponse{data=model.UserResponse}
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Akun dinonaktifkan"
+// @Failure      404  {object}  model.ErrorResponse  "Pengguna tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /auth/me [get]
 func (s *AuthService) Me(c *fiber.Ctx) error {
 	userIDVal := c.Locals("user_id")
 	userID, ok := userIDVal.(int64)
