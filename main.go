@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -18,25 +23,35 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatalf("FATAL: %v", err)
+	}
+	log.Println("Server berhenti dengan rapi.")
+}
+
+func run() error {
 	cfg := config.Load()
-	ctx := context.Background()
+
+	// Context yang akan dibatalkan saat ada sinyal SIGINT/SIGTERM (Ctrl+C atau Docker stop)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	// ===== PostgreSQL =====
 	pgPool, err := database.ConnectPostgres(ctx, cfg.DB)
 	if err != nil {
-		log.Fatalf("gagal koneksi PostgreSQL: %v", err)
+		return fmt.Errorf("gagal koneksi PostgreSQL: %w", err)
 	}
 	log.Println("PostgreSQL terhubung")
 	defer pgPool.Close()
 
 	// ===== Seeder Role dan Permission =====
 	if err := database.SeedRolesAndPermissions(ctx, pgPool); err != nil {
-		log.Fatalf("seeder role dan permission gagal: %v", err)
+		return fmt.Errorf("seeder role dan permission gagal: %w", err)
 	}
 
 	// ===== Seeder Admin Awal (dari ADMIN_EMAIL dan ADMIN_PASSWORD) =====
 	if err := database.SeedAdmin(ctx, pgPool, os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")); err != nil {
-		log.Fatalf("seeder admin gagal: %v", err)
+		return fmt.Errorf("seeder admin gagal: %w", err)
 	}
 
 	// ===== Repository Auth dan User =====
@@ -48,7 +63,7 @@ func main() {
 
 	// ===== Muat Permission dari Database =====
 	if err := middleware.LoadPermissions(ctx, roleRepo); err != nil {
-		log.Fatalf("gagal memuat permission: %v", err)
+		return fmt.Errorf("gagal memuat permission: %w", err)
 	}
 
 	// ===== Service Auth dan User =====
@@ -74,7 +89,9 @@ func main() {
 	} else {
 		log.Println("MongoDB terhubung")
 		defer func() {
-			_ = mongoClient.Disconnect(ctx)
+			if err := mongoClient.Disconnect(context.Background()); err != nil {
+				log.Printf("gagal menutup MongoDB: %v", err)
+			}
 		}()
 	}
 
@@ -124,10 +141,10 @@ func main() {
 		notifikasiRepo := repository.NewNotifikasiRepository(mongoDB)
 		riwayatRepo := repository.NewRiwayatRepository(mongoDB)
 		if err := notifikasiRepo.EnsureIndexes(ctx); err != nil {
-			log.Fatalf("gagal membuat index notifikasi: %v", err)
+			return fmt.Errorf("gagal membuat index notifikasi: %w", err)
 		}
 		if err := riwayatRepo.EnsureIndexes(ctx); err != nil {
-			log.Fatalf("gagal membuat index riwayat: %v", err)
+			return fmt.Errorf("gagal membuat index riwayat: %w", err)
 		}
 		deps.Notifikasi = service.NewNotifikasiService(notifikasiRepo)
 		deps.Riwayat = service.NewRiwayatService(infoAntreanRepo, riwayatRepo)
@@ -141,7 +158,7 @@ func main() {
 				Logger: slog.Default(),
 			})
 			if err != nil {
-				log.Fatalf("gagal menjalankan worker: %v", err)
+				return fmt.Errorf("gagal menjalankan worker: %w", err)
 			}
 			log.Println("Worker outbox berjalan")
 			defer stopWorker()
@@ -153,9 +170,24 @@ func main() {
 
 	// ===== Jalankan Server =====
 	addr := ":" + cfg.App.Port
-	log.Printf("ANTRI.IN API berjalan di http://localhost%s", addr)
+	go func() {
+		log.Printf("ANTRI.IN API berjalan di http://localhost%s", addr)
+		if err := app.Listen(addr); err != nil && !errors.Is(err, fiber.ErrServiceUnavailable) {
+			log.Printf("Server berhenti: %v", err)
+		}
+	}()
 
-	if err := app.Listen(addr); err != nil {
-		log.Fatalf("gagal menjalankan server: %v", err)
+	// Tunggu sinyal berhenti (Ctrl+C / SIGTERM)
+	<-ctx.Done()
+	log.Println("Sinyal berhenti diterima, mematikan server...")
+
+	// Beri waktu 10 detik untuk menyelesaikan request yang sedang berjalan
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := app.ShutdownWithContext(shutdownCtx); err != nil {
+		log.Printf("gagal shutdown Fiber: %v", err)
 	}
+
+	return nil
 }
