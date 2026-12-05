@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"log/slog"
+	"os"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -33,24 +34,36 @@ func main() {
 		log.Fatalf("seeder role dan permission gagal: %v", err)
 	}
 
+	// ===== Seeder Admin Awal (dari ADMIN_EMAIL dan ADMIN_PASSWORD) =====
+	if err := database.SeedAdmin(ctx, pgPool, os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")); err != nil {
+		log.Fatalf("seeder admin gagal: %v", err)
+	}
+
 	// ===== Repository Auth dan User =====
 	userRepo := repository.NewUserRepository(pgPool)
 	roleRepo := repository.NewRoleRepository(pgPool)
 	tokenRepo := repository.NewTokenRepository(pgPool)
 	txManager := repository.NewTxManager(pgPool)
+	accountTx := repository.NewAccountTxManager(txManager, userRepo, tokenRepo)
+
+	// ===== Muat Permission dari Database =====
+	if err := middleware.LoadPermissions(ctx, roleRepo); err != nil {
+		log.Fatalf("gagal memuat permission: %v", err)
+	}
 
 	// ===== Service Auth dan User =====
 	authSvc := service.NewAuthService(
 		userRepo,
 		roleRepo,
 		tokenRepo,
-		txManager,
+		accountTx,
 		cfg.JWT,
 	)
 
 	userSvc := service.NewUserService(
 		userRepo,
 		roleRepo,
+		accountTx,
 	)
 
 	// ===== MongoDB (non-fatal dulu) =====
@@ -95,11 +108,12 @@ func main() {
 	tiketService := service.NewTiketService(tiketRepo, layananRepo, outboxRepo, txManager)
 
 	deps := route.Deps{
-		Auth:    authSvc,
-		User:    userSvc,
-		Layanan: layananService,
-		Loket:   loketService,
-		Tiket:   tiketService,
+		Auth:       authSvc,
+		User:       userSvc,
+		Layanan:    layananService,
+		Loket:      loketService,
+		Tiket:      tiketService,
+		UserStatus: userRepo,
 	}
 
 	// ===== Notifikasi, Estimasi, Riwayat, Statistik, dan Worker =====

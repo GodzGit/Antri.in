@@ -2,10 +2,15 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net/mail"
+	"strings"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/GodzGit/Antri.in/app/model"
 	"github.com/GodzGit/Antri.in/app/repository"
@@ -171,3 +176,81 @@ func SeedRolesAndPermissions(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// adminPasswordMinLength mengikuti aturan password pada RegisterRequest (min=6).
+const adminPasswordMinLength = 6
+
+// SeedAdmin membuat akun admin pertama supaya endpoint manajemen (layanan, loket, user)
+// bisa dicoba dari clone baru tanpa harus mengubah database lewat psql.
+//
+// Perilaku:
+//   - email atau password kosong: dilewati dengan log peringatan (tidak ada password default).
+//   - email sudah terdaftar: tidak diubah sama sekali (idempotent, aman dijalankan tiap start).
+//   - email atau password tidak layak (format email salah, password < 6 karakter): mengembalikan error.
+//   - password disimpan sebagai hash bcrypt, sama seperti AuthService.Register.
+//
+// Harus dipanggil SETELAH SeedRolesAndPermissions karena membutuhkan role "admin".
+//
+// Pemakaian di main.go:
+//
+//	if err := database.SeedAdmin(ctx, pgPool, os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")); err != nil {
+//	    log.Fatalf("seeder admin gagal: %v", err)
+//	}
+func SeedAdmin(ctx context.Context, pool *pgxpool.Pool, email, password string) error {
+	email = strings.TrimSpace(email)
+	if email == "" || password == "" {
+		log.Println("[Seeder] PERINGATAN: ADMIN_EMAIL atau ADMIN_PASSWORD kosong, akun admin awal tidak dibuat.")
+		return nil
+	}
+	if _, err := mail.ParseAddress(email); err != nil {
+		return fmt.Errorf("[Seeder] ADMIN_EMAIL %q bukan alamat email yang valid", email)
+	}
+	if len(password) < adminPasswordMinLength {
+		return fmt.Errorf("[Seeder] ADMIN_PASSWORD minimal %d karakter", adminPasswordMinLength)
+	}
+
+	userRepo := repository.NewUserRepository(pool)
+	roleRepo := repository.NewRoleRepository(pool)
+
+	exists, err := userRepo.ExistsByEmail(ctx, email)
+	if err != nil {
+		return fmt.Errorf("[Seeder] gagal memeriksa email admin: %w", err)
+	}
+	if exists {
+		log.Printf("[Seeder] Akun %q sudah ada, admin awal tidak diubah.", email)
+		return nil
+	}
+
+	role, err := roleRepo.FindByName(ctx, model.RoleAdmin)
+	if err != nil {
+		return fmt.Errorf("[Seeder] gagal mencari role admin: %w", err)
+	}
+	if role == nil {
+		return errors.New("[Seeder] role admin belum ada, jalankan SeedRolesAndPermissions lebih dulu")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("[Seeder] gagal meng-hash password admin: %w", err)
+	}
+
+	admin := &model.User{
+		Nama:         "Administrator",
+		Email:        email,
+		PasswordHash: string(hash),
+		RoleID:       role.ID,
+		IsActive:     true,
+	}
+	if err := userRepo.Create(ctx, admin); err != nil {
+		// Dua instance yang start bersamaan bisa sama-sama lolos pemeriksaan di atas;
+		// yang kalah cukup dianggap "sudah ada".
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			log.Printf("[Seeder] Akun %q baru saja dibuat oleh proses lain, dilewati.", email)
+			return nil
+		}
+		return fmt.Errorf("[Seeder] gagal membuat akun admin: %w", err)
+	}
+
+	log.Printf("[Seeder] Akun admin %q dibuat (id=%d).", email, admin.ID)
+	return nil
+}

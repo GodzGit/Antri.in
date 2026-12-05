@@ -191,3 +191,35 @@ func (r *RoleRepository) HasPermission(ctx context.Context, roleID int64, permis
 	return exists, nil
 }
 
+// LoadRolePermissions membaca seluruh relasi role -> permission dari tabel role_permissions
+// dan mengembalikannya sebagai map nama role -> daftar nama permission.
+// Dipakai middleware.LoadPermissions agar RequirePermission membaca hak akses dari database.
+func (r *RoleRepository) LoadRolePermissions(ctx context.Context) (map[string][]string, error) {
+	query := `
+		SELECT r.nama, p.nama
+		FROM role_permissions rp
+		JOIN roles r ON r.id = rp.role_id
+		JOIN permissions p ON p.id = rp.permission_id
+		ORDER BY r.nama, p.nama
+	`
+
+	rows, err := r.db.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("gagal memuat role_permissions: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string][]string)
+	for rows.Next() {
+		var roleName, permName string
+		if err := rows.Scan(&roleName, &permName); err != nil {
+			return nil, fmt.Errorf("gagal scan role_permissions: %w", err)
+		}
+		result[roleName] = append(result[roleName], permName)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("kesalahan saat iterasi role_permissions: %w", err)
+	}
+
+	return result, nil
+}

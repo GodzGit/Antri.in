@@ -16,6 +16,10 @@ type Deps struct {
 	Loket   *service.LoketService
 	Tiket   *service.TiketService
 
+	// UserStatus dipakai middleware.Auth untuk menolak akun yang dinonaktifkan.
+	// Wajib diisi (biasanya repository.UserRepository).
+	UserStatus middleware.StatusChecker
+
 	Notifikasi *service.NotifikasiService
 	Estimasi   *service.EstimasiService
 	Riwayat    *service.RiwayatService
@@ -32,11 +36,11 @@ func Setup(app *fiber.App, deps Deps, jwtSecret string) {
 
 	api := app.Group("/api")
 
-	auth := middleware.Auth(jwtSecret)
+	auth := middleware.Auth(jwtSecret, deps.UserStatus)
 
 	// ===== SLOT PENDAFTARAN ROUTE =====
-	RegisterAuthRoutes(api, deps.Auth, jwtSecret)
-	RegisterUserRoutes(api, deps.User, jwtSecret)
+	RegisterAuthRoutes(api, deps.Auth, auth)
+	RegisterUserRoutes(api, deps.User, auth)
 
 	if deps.Layanan != nil {
 		RegisterLayananRoutes(api, deps.Layanan, auth, middleware.RequirePermission)
