@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -14,28 +15,36 @@ import (
 	"github.com/GodzGit/Antri.in/helper"
 )
 
+// TokenStore adalah bagian repository refresh token yang dipakai AuthService di luar transaksi.
+// Dibuat sebagai interface supaya service bisa diuji dengan mock.
+type TokenStore interface {
+	Create(ctx context.Context, token *model.RefreshToken) error
+	FindByHash(ctx context.Context, tokenHash string) (*model.RefreshToken, error)
+	Revoke(ctx context.Context, tokenHash string) error
+}
+
 // AuthService menangani logika bisnis dan HTTP handler Fiber untuk seluruh alur autentikasi.
 type AuthService struct {
-	userRepo  *repository.UserRepository
-	roleRepo  *repository.RoleRepository
-	tokenRepo *repository.TokenRepository
-	txManager *repository.TxManager
+	userRepo  UserStore
+	roleRepo  RoleStore
+	tokenRepo TokenStore
+	tx        AccountTxRunner
 	jwtCfg    config.JWTConfig
 }
 
-// NewAuthService membuat instance baru AuthService dengan dependensi repository, txManager, dan konfigurasi JWT.
+// NewAuthService membuat instance baru AuthService dengan dependensi repository, runner transaksi, dan konfigurasi JWT.
 func NewAuthService(
-	userRepo *repository.UserRepository,
-	roleRepo *repository.RoleRepository,
-	tokenRepo *repository.TokenRepository,
-	txManager *repository.TxManager,
+	userRepo UserStore,
+	roleRepo RoleStore,
+	tokenRepo TokenStore,
+	tx AccountTxRunner,
 	jwtCfg config.JWTConfig,
 ) *AuthService {
 	return &AuthService{
 		userRepo:  userRepo,
 		roleRepo:  roleRepo,
 		tokenRepo: tokenRepo,
-		txManager: txManager,
+		tx:        tx,
 		jwtCfg:    jwtCfg,
 	}
 }
@@ -267,11 +276,9 @@ func (s *AuthService) RefreshToken(c *fiber.Ctx) error {
 	//    - Request A berhasil: Revoke() mengubah revoked_at, Create() menyimpan token baru, COMMIT.
 	//    - Request B mendapat lock: FindByHashForUpdate menemukan token (revoked_at != nil),
 	//      Revoke() mengembalikan pgx.ErrNoRows (RowsAffected == 0), transaksi rollback, 401 dikembalikan.
-	err = s.txManager.WithTx(c.UserContext(), func(tx pgx.Tx) error {
-		txTokenRepo := s.tokenRepo.WithTx(tx)
-
+	err = s.tx.InTx(c.UserContext(), func(tx repository.AccountTx) error {
 		// Kunci baris token menggunakan SELECT FOR UPDATE untuk mencegah race condition.
-		lockedToken, err := txTokenRepo.FindByHashForUpdate(c.UserContext(), tokenHash)
+		lockedToken, err := tx.FindTokenByHashForUpdate(c.UserContext(), tokenHash)
 		if err != nil {
 			return err
 		}
@@ -287,7 +294,7 @@ func (s *AuthService) RefreshToken(c *fiber.Ctx) error {
 		}
 
 		// A. Cabut token lama — RowsAffected == 0 berarti token sudah dicabut (kembalikan error).
-		if err := txTokenRepo.Revoke(c.UserContext(), tokenHash); err != nil {
+		if err := tx.RevokeToken(c.UserContext(), tokenHash); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return helper.Unauthorized("refresh token sudah tidak aktif atau telah digunakan")
 			}
@@ -300,7 +307,7 @@ func (s *AuthService) RefreshToken(c *fiber.Ctx) error {
 			TokenHash: newTokenHash,
 			ExpiresAt: time.Now().Add(s.jwtCfg.RefreshTTL),
 		}
-		return txTokenRepo.Create(c.UserContext(), newToken)
+		return tx.CreateToken(c.UserContext(), newToken)
 	})
 
 	if err != nil {
