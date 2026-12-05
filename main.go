@@ -44,19 +44,21 @@ func main() {
 	roleRepo := repository.NewRoleRepository(pgPool)
 	tokenRepo := repository.NewTokenRepository(pgPool)
 	txManager := repository.NewTxManager(pgPool)
+	accountTx := repository.NewAccountTxManager(txManager, userRepo, tokenRepo)
 
 	// ===== Service Auth dan User =====
 	authSvc := service.NewAuthService(
 		userRepo,
 		roleRepo,
 		tokenRepo,
-		txManager,
+		accountTx,
 		cfg.JWT,
 	)
 
 	userSvc := service.NewUserService(
 		userRepo,
 		roleRepo,
+		accountTx,
 	)
 
 	// ===== MongoDB (non-fatal dulu) =====
