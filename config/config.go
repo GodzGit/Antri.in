@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strconv"
 	"time"
@@ -58,7 +59,7 @@ func Load() *Config {
 	// Load .env kalau ada; kalau tidak ada, abaikan (misal di Docker).
 	_ = godotenv.Load()
 
-	return &Config{
+	cfg := &Config{
 		App: AppConfig{
 			Env:  getEnv("APP_ENV", "development"),
 			Port: getEnv("APP_PORT", "3000"),
@@ -80,11 +81,18 @@ func Load() *Config {
 			DB:       getEnvInt("REDIS_DB", 0),
 		},
 		JWT: JWTConfig{
-			Secret:     getEnv("JWT_SECRET", "ubah-ini-di-env-lokal"),
+			Secret:     os.Getenv("JWT_SECRET"), // Tidak ada fallback
 			AccessTTL:  getEnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
 			RefreshTTL: getEnvDuration("JWT_REFRESH_TTL", 7*24*time.Hour),
 		},
 	}
+
+	// Sesuai instruksi dosen: Hentikan aplikasi jika secret kosong atau < 32 karakter
+	if len(cfg.JWT.Secret) < 32 {
+		log.Fatal("FATAL: JWT_SECRET wajib diisi di .env dan minimal 32 karakter")
+	}
+
+	return cfg
 }
 
 // ----- Helper kecil untuk baca env -----
