@@ -1,26 +1,18 @@
 version: '3.8'
 
 services:
-  api:
+    api:
     build: .
     container_name: antriin-api
     restart: unless-stopped
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
-      - APP_ENV=development
-      - APP_PORT=3000
       - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
-      - DB_NAME=antriin
       - MONGO_URI=mongodb://mongo:27017
-      - MONGO_DB=antriin
       - REDIS_ADDR=redis:6379
-      - JWT_SECRET=rahasia-super-aman-untuk-development-antriin-2024
-      - JWT_ACCESS_TTL=15m
-      - JWT_REFRESH_TTL=168h
     depends_on:
       postgres:
         condition: service_healthy
