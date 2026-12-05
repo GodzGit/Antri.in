@@ -77,13 +77,28 @@ func (r *OutboxRepository) MarkProcessed(ctx context.Context, db DBTX, ids []int
 	return nil
 }
 
-func (r *OutboxRepository) MarkRetry(ctx context.Context, db DBTX, id int64, cause string) error {
+func (r *OutboxRepository) MarkRetry(ctx context.Context, db DBTX, id int64, cause string, maksPercobaan int) (bool, error) {
+	var status string
+	err := r.conn(db).QueryRow(ctx, `
+		UPDATE outbox
+		SET attempts = attempts + 1,
+		    last_error = $2,
+		    status = CASE WHEN attempts + 1 >= $3 THEN 'failed' ELSE status END
+		WHERE id = $1
+		RETURNING status`, id, cause, maksPercobaan).Scan(&status)
+	if err != nil {
+		return false, fmt.Errorf("mencatat kegagalan outbox %d: %w", id, err)
+	}
+	return status == model.OutboxFailed, nil
+}
+
+func (r *OutboxRepository) MarkFailed(ctx context.Context, db DBTX, id int64, cause string) error {
 	_, err := r.conn(db).Exec(ctx, `
 		UPDATE outbox
-		SET attempts = attempts + 1, last_error = $2
+		SET status = 'failed', attempts = attempts + 1, last_error = $2
 		WHERE id = $1`, id, cause)
 	if err != nil {
-		return fmt.Errorf("mencatat kegagalan outbox %d: %w", id, err)
+		return fmt.Errorf("menandai outbox %d gagal: %w", id, err)
 	}
 	return nil
 }
