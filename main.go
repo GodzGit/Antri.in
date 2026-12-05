@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"log/slog"
+	"os"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -31,6 +32,11 @@ func main() {
 	// ===== Seeder Role dan Permission =====
 	if err := database.SeedRolesAndPermissions(ctx, pgPool); err != nil {
 		log.Fatalf("seeder role dan permission gagal: %v", err)
+	}
+
+	// ===== Seeder Admin Awal (dari ADMIN_EMAIL dan ADMIN_PASSWORD) =====
+	if err := database.SeedAdmin(ctx, pgPool, os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")); err != nil {
+		log.Fatalf("seeder admin gagal: %v", err)
 	}
 
 	// ===== Repository Auth dan User =====
