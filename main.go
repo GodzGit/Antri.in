@@ -46,6 +46,11 @@ func main() {
 	txManager := repository.NewTxManager(pgPool)
 	accountTx := repository.NewAccountTxManager(txManager, userRepo, tokenRepo)
 
+	// ===== Muat Permission dari Database =====
+	if err := middleware.LoadPermissions(ctx, roleRepo); err != nil {
+		log.Fatalf("gagal memuat permission: %v", err)
+	}
+
 	// ===== Service Auth dan User =====
 	authSvc := service.NewAuthService(
 		userRepo,
