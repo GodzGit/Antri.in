@@ -4,7 +4,7 @@ ANTRI.IN adalah backend REST API untuk sistem antrean digital. Pengunjung dapat 
 
 ## Tech stack
 
-- **Bahasa dan framework:** Go, Fiber v2
+- **Bahasa dan framework:** Go 1.26, Fiber v2
 - **Database utama:** PostgreSQL (pgx v5)
 - **Database riwayat dan notifikasi:** MongoDB (driver v2)
 - **Message broker dan cache:** Redis, Asynq worker
@@ -21,10 +21,11 @@ Proyek ini menggunakan pola Clean Architecture dengan pembagian utama berikut:
 - `app/service/` — logika bisnis dan handler HTTP (Fiber)
 - `route/` — pendaftaran endpoint
 - `middleware/` — autentikasi, permission, dan logging
-- `helper/` — response standar, error handling, validator, dan pagination
-- `database/` — koneksi PostgreSQL, MongoDB, dan Redis
-- `migrations/` — migrasi skema database
+- `helper/` — response standar, error handling, validator, pagination, dan waktu WIB
+- `database/` — koneksi PostgreSQL, MongoDB, Redis, dan seeder
+- `migrations/` — migrasi skema database (dipisah per-domain)
 - `worker/` — Asynq worker dan pemrosesan outbox
+- `tests/integration/` — integration test untuk PostgreSQL dan MongoDB
 
 ## Menjalankan dengan Docker
 
@@ -42,19 +43,19 @@ Proyek ini menggunakan pola Clean Architecture dengan pembagian utama berikut:
    cd Antri.in
    ```
 
-2. Bangun dan jalankan service:
+2. Salin konfigurasi contoh, lalu isi kredensial lokal (termasuk `JWT_SECRET` minimal 32 karakter, `ADMIN_EMAIL`, dan `ADMIN_PASSWORD`):
 
    ```bash
-   docker compose up -d --build
+   cp .env.example .env
    ```
 
-3. Terapkan migrasi skema PostgreSQL dengan menjalankan seluruh file `.up.sql` secara berurutan:
+3. Bangun dan jalankan service:
 
    ```bash
-   docker exec -i antriin-postgres sh -c 'for f in /migrations/*.up.sql; do psql -U postgres -d antriin -f "$f"; done'
+   docker compose up --build
    ```
 
-   Catatan: Perintah ini menjalankan seluruh file migrasi `.up.sql` yang tersedia di folder `/migrations/` dalam container Docker.
+   *Catatan: Tabel database akan otomatis terbuat dari file di folder `migrations/` saat container pertama kali menyala.*
 
 4. API tersedia di `http://localhost:3000`.
 
@@ -65,13 +66,20 @@ docker compose logs -f api
 docker compose down
 ```
 
+**Reset database:**
+
+Jika ingin menghapus semua data dan mengulang migrasi dari awal, gunakan:
+
+```bash
+docker compose down -v
+```
+
 ## Menjalankan secara lokal
 
 ### Prasyarat
 
-- Go 1.22 atau lebih baru
+- Go 1.26 atau lebih baru
 - PostgreSQL, MongoDB, dan Redis
-- [golang-migrate](https://github.com/golang-migrate/migrate)
 
 ### Langkah
 
@@ -83,17 +91,9 @@ docker compose down
    cp .env.example .env
    ```
 
-   Pastikan nilai `DB_USER`, `DB_PASSWORD`, dan host/port service sesuai dengan lingkunganmu.
+   Pastikan nilai `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, dan `ADMIN_PASSWORD` sudah diisi.
 
-3. Terapkan migrasi menggunakan tool `migrate`:
-
-   ```bash
-   migrate -path migrations -database "postgres://postgres:password_kamu@localhost:5432/antriin?sslmode=disable" up
-   ```
-
-   Sesuaikan username, password, host, dan nama database PostgreSQL dengan konfigurasi lokalmu.
-
-4. Unduh dependency dan jalankan API:
+3. Unduh dependency dan jalankan API:
 
    ```bash
    go mod download
@@ -106,9 +106,30 @@ API berjalan di `http://localhost:3000` (atau port dari `APP_PORT`).
 
 Saat server berjalan, buka Swagger di [http://localhost:3000/swagger/index.html](http://localhost:3000/swagger/index.html).
 
-## Tim — Kelompok 13
+**Akun Admin Awal:**
 
-- **Bagus** — fondasi, konfigurasi, database, helper, migrasi, Docker, dan Git
-- **Isna** — autentikasi, manajemen pengguna, JWT, dan middleware
-- **Shidqi** — layanan, loket, tiket, transaksi antrean, dan unit test
+Gunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD` yang sudah kamu isi di file `.env` untuk login pertama kali.
+
+## Menjalankan Test
+
+- **Unit Test:**
+
+  ```bash
+  go test ./...
+  ```
+
+- **Integration Test:**
+
+  Pastikan Docker menyala, lalu jalankan:
+
+  ```bash
+  docker compose up -d
+  TEST_DATABASE_URL="postgres://postgres:password@localhost:5432/antriin?sslmode=disable" go test ./tests/...
+  ```
+
+## Tim — Kelompok 4
+
+- **Bagus Haryo Prasojo** — fondasi, konfigurasi, database, helper, migrasi, Docker, dan Git
+- **Isna Mifthakul Ilma** — autentikasi, manajemen pengguna, JWT, dan RBAC
+- **M. Anshari Shidqi** — layanan, loket, tiket, transaksi antrean, dan unit test
 - **Irfan** — outbox pattern, Asynq worker, notifikasi, statistik, dan Swagger
