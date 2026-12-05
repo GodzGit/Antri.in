@@ -101,11 +101,12 @@ func main() {
 	tiketService := service.NewTiketService(tiketRepo, layananRepo, outboxRepo, txManager)
 
 	deps := route.Deps{
-		Auth:    authSvc,
-		User:    userSvc,
-		Layanan: layananService,
-		Loket:   loketService,
-		Tiket:   tiketService,
+		Auth:       authSvc,
+		User:       userSvc,
+		Layanan:    layananService,
+		Loket:      loketService,
+		Tiket:      tiketService,
+		UserStatus: userRepo,
 	}
 
 	// ===== Notifikasi, Estimasi, Riwayat, Statistik, dan Worker =====
