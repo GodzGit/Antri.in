@@ -110,6 +110,17 @@ Saat server berjalan, buka Swagger di [http://localhost:3000/swagger/index.html]
 
 Gunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD` yang sudah kamu isi di file `.env` untuk login pertama kali.
 
+## Uji dengan Postman
+
+Koleksi Postman ada di [`postman/ANTRI.IN.postman_collection.json`](postman/ANTRI.IN.postman_collection.json): 51 request dalam 12 folder yang mengikuti alur lengkap, mulai dari admin menyiapkan layanan dan loket, pengunjung mengambil nomor, petugas melayani antrean, notifikasi, statistik, sampai kasus yang harus ditolak.
+
+1. Jalankan aplikasi (lihat [Menjalankan dengan Docker](#menjalankan-dengan-docker)).
+2. Di Postman, pilih **Import** lalu pilih file koleksi tersebut.
+3. Buka tab **Variables** pada koleksi, isi `admin_email` dan `admin_password` sesuai `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env`. Ubah `base_url` jika port API bukan 3000.
+4. Jalankan seluruh koleksi lewat **Run collection** secara berurutan.
+
+Token, ID, email pengguna uji, dan kode layanan diisi otomatis oleh script, sehingga koleksi bisa dijalankan berulang kali. Tiap request memeriksa status code yang diharapkan.
+
 ## Menjalankan Test
 
 - **Unit Test:**
@@ -124,7 +135,7 @@ Gunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD` yang sudah kamu isi di file `.env` un
 
   ```bash
   docker compose up -d
-  TEST_DATABASE_URL="postgres://postgres:password@localhost:5432/antriin?sslmode=disable" go test ./tests/...
+  TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/antriin?sslmode=disable" TEST_MONGO_URI="mongodb://localhost:27017" go test ./tests/...
   ```
 
 ## Tim — Kelompok 4
