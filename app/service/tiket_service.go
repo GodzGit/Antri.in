@@ -93,6 +93,11 @@ func (s *TiketService) AmbilNomor(c *fiber.Ctx) error {
 	if !layanan.IsActive {
 		return helper.BadRequest("layanan sedang tidak aktif")
 	}
+	if layanan.JamBuka != nil && layanan.JamTutup != nil &&
+		!dalamJamOperasional(helper.Sekarang(), *layanan.JamBuka, *layanan.JamTutup) {
+		return helper.NewError(409, "LAYANAN_TUTUP",
+			fmt.Sprintf("Layanan buka pukul %s–%s", *layanan.JamBuka, *layanan.JamTutup))
+	}
 
 	tanggal := helper.HariIni()
 	tiket := &model.Tiket{
@@ -415,6 +420,22 @@ func (s *TiketService) pastikanLoketTiket(c *fiber.Ctx, tiket *model.Tiket) erro
 		return err
 	}
 	return pastikanPetugasLoket(currentRole(c), loket.PetugasID, currentUserID(c))
+}
+
+// dalamJamOperasional mengecek jam sekarang (WIB) terhadap jam buka–tutup "HH:MM".
+// Buka inklusif, tutup eksklusif. Jam tidak valid dianggap buka agar layanan tak terkunci.
+func dalamJamOperasional(now time.Time, buka, tutup string) bool {
+	b, err := time.Parse("15:04", buka)
+	if err != nil {
+		return true
+	}
+	t, err := time.Parse("15:04", tutup)
+	if err != nil {
+		return true
+	}
+	jam := now.In(helper.WIB)
+	menit := jam.Hour()*60 + jam.Minute()
+	return menit >= b.Hour()*60+b.Minute() && menit < t.Hour()*60+t.Minute()
 }
 
 // newTiketEvent menyusun payload outbox untuk perubahan status tiket.
