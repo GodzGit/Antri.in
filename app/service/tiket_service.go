@@ -269,11 +269,12 @@ func (s *TiketService) Panggil(c *fiber.Ctx) error {
 		}
 		return err
 	}
+	if err := pastikanPetugasLoket(currentRole(c), loket.PetugasID, currentUserID(c)); err != nil {
+		return err
+	}
 	if loket.Status != "buka" {
 		return helper.Conflict("loket sedang tutup")
 	}
-
-	// TODO(auth): pastikan yang memanggil adalah petugas loket ini atau admin.
 
 	tanggal := time.Now()
 	var tiket *model.Tiket
@@ -322,11 +323,12 @@ func (s *TiketService) PanggilUlang(c *fiber.Ctx) error {
 	if err != nil {
 		return mapTiketError(err)
 	}
+	if err := s.pastikanLoketTiket(c, tiket); err != nil {
+		return err
+	}
 	if tiket.Status != model.StatusDipanggil && tiket.Status != model.StatusDilewati {
 		return helper.Conflict("hanya tiket yang dipanggil/dilewati bisa dipanggil ulang")
 	}
-
-	// TODO(auth): pastikan yang memanggil ulang adalah petugas loket atau admin.
 
 	statusLama := tiket.Status
 	err = s.txManager.WithTx(ctx, func(tx pgx.Tx) error {
@@ -362,6 +364,9 @@ func (s *TiketService) ubahStatus(c *fiber.Ctx, dari, ke, event string) error {
 	if err != nil {
 		return mapTiketError(err)
 	}
+	if err := s.pastikanLoketTiket(c, tiket); err != nil {
+		return err
+	}
 	if tiket.Status != dari {
 		return helper.Conflict(fmt.Sprintf("status tiket harus %q, sekarang %q", dari, tiket.Status))
 	}
@@ -383,6 +388,33 @@ func (s *TiketService) ubahStatus(c *fiber.Ctx, dari, ke, event string) error {
 
 	tiket.Status = ke
 	return helper.Success(c, "status tiket diperbarui", tiket)
+}
+
+// pastikanPetugasLoket: admin bebas, petugas hanya loket yang ditugaskan padanya.
+// Loket tanpa petugas hanya boleh dioperasikan admin.
+func pastikanPetugasLoket(role string, petugasID *int64, userID int64) error {
+	if role == "admin" {
+		return nil
+	}
+	if petugasID != nil && *petugasID == userID {
+		return nil
+	}
+	return helper.Forbidden("kamu bukan petugas loket ini")
+}
+
+// pastikanLoketTiket mengecek otorisasi lewat loket tempat tiket dipanggil.
+func (s *TiketService) pastikanLoketTiket(c *fiber.Ctx, tiket *model.Tiket) error {
+	if tiket.LoketID == nil {
+		return pastikanPetugasLoket(currentRole(c), nil, currentUserID(c))
+	}
+	loket, err := s.tiketRepo.GetLoketInfo(c.UserContext(), *tiket.LoketID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return helper.NotFound("loket tidak ditemukan")
+	}
+	if err != nil {
+		return err
+	}
+	return pastikanPetugasLoket(currentRole(c), loket.PetugasID, currentUserID(c))
 }
 
 // newTiketEvent menyusun payload outbox untuk perubahan status tiket.

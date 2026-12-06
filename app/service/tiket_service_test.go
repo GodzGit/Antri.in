@@ -145,6 +145,9 @@ func newTiketApp(svc *service.TiketService) *fiber.App {
 		if id, err := strconv.ParseInt(c.Get("X-User-ID"), 10, 64); err == nil && id > 0 {
 			c.Locals("user_id", id)
 		}
+		if role := c.Get("X-Role"); role != "" {
+			c.Locals("role", role)
+		}
 		return c.Next()
 	})
 
@@ -160,12 +163,19 @@ func newTiketApp(svc *service.TiketService) *fiber.App {
 }
 
 func doRequest(t *testing.T, app *fiber.App, method, path, userID string) (int, apiResp) {
+	return doRequestAs(t, app, method, path, userID, "")
+}
+
+func doRequestAs(t *testing.T, app *fiber.App, method, path, userID, role string) (int, apiResp) {
 	t.Helper()
 
 	req := httptest.NewRequest(method, path, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/json")
 	if userID != "" {
 		req.Header.Set("X-User-ID", userID)
+	}
+	if role != "" {
+		req.Header.Set("X-Role", role)
 	}
 
 	resp, err := app.Test(req, -1)
@@ -182,6 +192,8 @@ func doRequest(t *testing.T, app *fiber.App, method, path, userID string) (int, 
 }
 
 func intPtr(v int) *int { return &v }
+
+func int64Ptr(v int64) *int64 { return &v }
 
 // ===================== Test: ambil nomor =====================
 
@@ -333,8 +345,12 @@ func TestBatal_Sukses(t *testing.T) {
 // ===================== Test: selesai =====================
 
 func TestSelesai_StatusSalah(t *testing.T) {
-	tiket := &model.Tiket{ID: 5, UserID: 7, Status: model.StatusMenunggu}
-	store := &fakeTiketStore{tiket: tiket, ubahOK: true}
+	tiket := &model.Tiket{ID: 5, UserID: 7, LoketID: int64Ptr(3), Status: model.StatusMenunggu}
+	store := &fakeTiketStore{
+		tiket:  tiket,
+		ubahOK: true,
+		loket:  &model.LoketInfo{ID: 3, PetugasID: int64Ptr(9)},
+	}
 	outbox := &fakeOutbox{}
 	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
 
@@ -349,8 +365,12 @@ func TestSelesai_StatusSalah(t *testing.T) {
 }
 
 func TestSelesai_Sukses(t *testing.T) {
-	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusDipanggil}
-	store := &fakeTiketStore{tiket: tiket, ubahOK: true}
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, LoketID: int64Ptr(3), Status: model.StatusDipanggil}
+	store := &fakeTiketStore{
+		tiket:  tiket,
+		ubahOK: true,
+		loket:  &model.LoketInfo{ID: 3, PetugasID: int64Ptr(9)},
+	}
 	outbox := &fakeOutbox{}
 	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
 
@@ -367,7 +387,7 @@ func TestSelesai_Sukses(t *testing.T) {
 // ===================== Test: panggil =====================
 
 func TestPanggil_LoketTutup(t *testing.T) {
-	store := &fakeTiketStore{loket: &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketTutup}}
+	store := &fakeTiketStore{loket: &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketTutup, PetugasID: int64Ptr(12)}}
 	outbox := &fakeOutbox{}
 	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
 
@@ -383,7 +403,7 @@ func TestPanggil_LoketTutup(t *testing.T) {
 
 func TestPanggil_AntreanKosong(t *testing.T) {
 	store := &fakeTiketStore{
-		loket:      &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka},
+		loket:      &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka, PetugasID: int64Ptr(12)},
 		panggilErr: pgx.ErrNoRows,
 	}
 	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
@@ -400,7 +420,7 @@ func TestPanggil_AntreanKosong(t *testing.T) {
 
 func TestPanggil_Sukses(t *testing.T) {
 	store := &fakeTiketStore{
-		loket: &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka},
+		loket: &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka, PetugasID: int64Ptr(12)},
 		panggilTiket: &model.Tiket{
 			ID: 5, LayananID: 1, UserID: 7, Status: model.StatusMenunggu, Nomor: 1, Kode: "A-001",
 		},
@@ -415,5 +435,126 @@ func TestPanggil_Sukses(t *testing.T) {
 	}
 	if len(outbox.types) != 1 || outbox.types[0] != model.EventTiketDipanggil {
 		t.Errorf("outbox = %v, mau [%s]", outbox.types, model.EventTiketDipanggil)
+	}
+}
+
+// ===================== Test: otorisasi loket =====================
+
+func TestPanggil_PetugasLain(t *testing.T) {
+	store := &fakeTiketStore{
+		loket:        &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka, PetugasID: int64Ptr(11)},
+		panggilTiket: &model.Tiket{ID: 5, Status: model.StatusMenunggu, Nomor: 1},
+	}
+	outbox := &fakeOutbox{}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
+
+	code, resp := doRequestAs(t, newTiketApp(svc), "POST", "/api/loket/3/panggil", "12", "petugas")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
+	}
+	if resp.Error == nil || resp.Error.Code != "FORBIDDEN" {
+		t.Errorf("error = %+v, mau FORBIDDEN", resp.Error)
+	}
+	if len(outbox.types) != 0 {
+		t.Errorf("outbox tidak boleh terisi, dapat %v", outbox.types)
+	}
+}
+
+func TestPanggil_PetugasPemilik(t *testing.T) {
+	store := &fakeTiketStore{
+		loket:        &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka, PetugasID: int64Ptr(12)},
+		panggilTiket: &model.Tiket{ID: 5, Status: model.StatusMenunggu, Nomor: 1},
+	}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/loket/3/panggil", "12", "petugas")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+}
+
+func TestPanggil_Admin(t *testing.T) {
+	store := &fakeTiketStore{
+		loket:        &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka, PetugasID: int64Ptr(11)},
+		panggilTiket: &model.Tiket{ID: 5, Status: model.StatusMenunggu, Nomor: 1},
+	}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/loket/3/panggil", "12", "admin")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+}
+
+func TestPanggil_LoketTanpaPetugas(t *testing.T) {
+	store := &fakeTiketStore{
+		loket:        &model.LoketInfo{ID: 3, LayananID: 1, Status: model.LoketBuka},
+		panggilTiket: &model.Tiket{ID: 5, Status: model.StatusMenunggu, Nomor: 1},
+	}
+	outbox := &fakeOutbox{}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/loket/3/panggil", "12", "petugas")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
+	}
+	if len(outbox.types) != 0 {
+		t.Errorf("outbox tidak boleh terisi, dapat %v", outbox.types)
+	}
+}
+
+func TestSelesai_PetugasLain(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, LoketID: int64Ptr(3), Status: model.StatusDipanggil}
+	store := &fakeTiketStore{
+		tiket:  tiket,
+		ubahOK: true,
+		loket:  &model.LoketInfo{ID: 3, PetugasID: int64Ptr(11)},
+	}
+	outbox := &fakeOutbox{}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, outbox, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/tiket/5/selesai", "12", "petugas")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
+	}
+	if len(outbox.types) != 0 {
+		t.Errorf("outbox tidak boleh terisi, dapat %v", outbox.types)
+	}
+}
+
+func TestLewati_PetugasLain(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, LoketID: int64Ptr(3), Status: model.StatusDipanggil}
+	store := &fakeTiketStore{
+		tiket:  tiket,
+		ubahOK: true,
+		loket:  &model.LoketInfo{ID: 3, PetugasID: int64Ptr(11)},
+	}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/tiket/5/lewati", "12", "petugas")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
+	}
+}
+
+func TestPanggilUlang_PetugasLain(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, LoketID: int64Ptr(3), Status: model.StatusDipanggil}
+	store := &fakeTiketStore{
+		tiket:     tiket,
+		panggilOK: true,
+		loket:     &model.LoketInfo{ID: 3, PetugasID: int64Ptr(11)},
+	}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "POST", "/api/tiket/5/panggil-ulang", "12", "petugas")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
 	}
 }
