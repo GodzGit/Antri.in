@@ -343,6 +343,56 @@ func TestAmbilNomor_TanpaLogin(t *testing.T) {
 
 // ===================== Test: batal =====================
 
+// ===================== Test: detail =====================
+
+func TestDetail_Pemilik(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusMenunggu, Nomor: 1}
+	store := &fakeTiketStore{tiket: tiket}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequest(t, newTiketApp(svc), "GET", "/api/tiket/5", "7")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+}
+
+func TestDetail_BukanMilik(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusMenunggu, Nomor: 1}
+	store := &fakeTiketStore{tiket: tiket}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequest(t, newTiketApp(svc), "GET", "/api/tiket/5", "8")
+
+	if code != fiber.StatusForbidden {
+		t.Fatalf("status = %d, mau 403", code)
+	}
+}
+
+func TestDetail_Admin(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusMenunggu, Nomor: 1}
+	store := &fakeTiketStore{tiket: tiket}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "GET", "/api/tiket/5", "8", "admin")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+}
+
+func TestDetail_Petugas(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusMenunggu, Nomor: 1}
+	store := &fakeTiketStore{tiket: tiket}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{})
+
+	code, _ := doRequestAs(t, newTiketApp(svc), "GET", "/api/tiket/5", "8", "petugas")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+}
+
 func TestBatal_BukanMilik(t *testing.T) {
 	tiket := &model.Tiket{ID: 5, UserID: 8, Status: model.StatusMenunggu}
 	store := &fakeTiketStore{tiket: tiket, batalOK: true}
