@@ -153,10 +153,8 @@ func (s *LoketService) setStatus(c *fiber.Ctx, status string) error {
 	}
 
 	// Hanya admin atau petugas yang ditugaskan di loket ini yang boleh.
-	// TODO(auth): aturan ini otomatis berlaku setelah RequirePermission("loket:operate") dipasang.
-	role := currentRole(c)
-	if role != "admin" && loket.PetugasID != nil && *loket.PetugasID != currentUserID(c) {
-		return helper.Forbidden("kamu bukan petugas loket ini")
+	if err := pastikanPetugasLoket(currentRole(c), loket.PetugasID, currentUserID(c)); err != nil {
+		return err
 	}
 
 	if err := s.repo.SetStatus(ctx, id, status); err != nil {
