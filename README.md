@@ -110,6 +110,13 @@ Saat server berjalan, buka Swagger di [http://localhost:3000/swagger/index.html]
 
 Gunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD` yang sudah kamu isi di file `.env` untuk login pertama kali.
 
+**Perlindungan bawaan:**
+
+- **Rate limit login:** setelah 5 kali login gagal dalam 1 menit untuk email dan IP yang sama, `POST /api/auth/login` membalas `429` sampai 1 menit berlalu. Login yang berhasil tidak dihitung.
+- **Request ID:** setiap response membawa header `X-Request-ID` yang juga dicatat di log, sehingga error bisa dilacak.
+- **Recover:** jika terjadi panic, server tetap berjalan dan membalas `500` dengan format error standar.
+- **CORS:** atur origin frontend yang diizinkan lewat `CORS_ALLOW_ORIGINS` di `.env` (pisahkan dengan koma). Kosong berarti semua origin.
+
 ## Uji dengan Postman
 
 Koleksi Postman ada di [`postman/ANTRI.IN.postman_collection.json`](postman/ANTRI.IN.postman_collection.json): 51 request dalam 12 folder yang mengikuti alur lengkap, mulai dari admin menyiapkan layanan dan loket, pengunjung mengambil nomor, petugas melayani antrean, notifikasi, statistik, sampai kasus yang harus ditolak.
