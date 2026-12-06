@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
@@ -76,6 +77,9 @@ func (s *LayananService) Create(c *fiber.Ctx) error {
 	if err := helper.ValidateStruct(&req); err != nil {
 		return err
 	}
+	if err := validasiJam(req.JamBuka, req.JamTutup); err != nil {
+		return err
+	}
 
 	layanan := &model.Layanan{
 		Kode:            req.Kode,
@@ -109,6 +113,9 @@ func (s *LayananService) Update(c *fiber.Ctx) error {
 		return helper.BadRequest("body request tidak valid")
 	}
 	if err := helper.ValidateStruct(&req); err != nil {
+		return err
+	}
+	if err := validasiJam(req.JamBuka, req.JamTutup); err != nil {
 		return err
 	}
 
@@ -168,6 +175,22 @@ func optionalString(v string) *string {
 		return nil
 	}
 	return &v
+}
+
+// validasiJam memastikan format HH:MM dan jam_buka lebih awal dari jam_tutup.
+func validasiJam(buka, tutup string) error {
+	b, err := time.Parse("15:04", buka)
+	if err != nil || len(buka) != 5 {
+		return helper.BadRequest("jam_buka harus berformat HH:MM")
+	}
+	t, err := time.Parse("15:04", tutup)
+	if err != nil || len(tutup) != 5 {
+		return helper.BadRequest("jam_tutup harus berformat HH:MM")
+	}
+	if !b.Before(t) {
+		return helper.BadRequest("jam_buka harus lebih awal dari jam_tutup")
+	}
+	return nil
 }
 
 // mapLayananError menerjemahkan error database menjadi AppError yang rapi.
