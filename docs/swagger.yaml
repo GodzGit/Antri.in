@@ -1,5 +1,62 @@
 basePath: /api
 definitions:
+  model.CreateLayananRequest:
+    properties:
+      deskripsi:
+        type: string
+      jam_buka:
+        type: string
+      jam_tutup:
+        type: string
+      kode:
+        maxLength: 10
+        type: string
+      kuota_harian:
+        minimum: 0
+        type: integer
+      nama:
+        maxLength: 100
+        type: string
+      rata_durasi_menit:
+        minimum: 1
+        type: integer
+    required:
+    - jam_buka
+    - jam_tutup
+    - kode
+    - nama
+    - rata_durasi_menit
+    type: object
+  model.CreateLoketRequest:
+    properties:
+      layanan_id:
+        type: integer
+      nama:
+        maxLength: 50
+        type: string
+    required:
+    - layanan_id
+    - nama
+    type: object
+  model.CreateUserRequest:
+    properties:
+      email:
+        type: string
+      nama:
+        maxLength: 100
+        minLength: 2
+        type: string
+      password:
+        minLength: 6
+        type: string
+      role_id:
+        type: integer
+    required:
+    - email
+    - nama
+    - password
+    - role_id
+    type: object
   model.CursorMeta:
     properties:
       limit:
@@ -58,6 +115,87 @@ definitions:
       tiket_id:
         type: integer
     type: object
+  model.HasilBacaSemua:
+    properties:
+      diperbarui:
+        example: 3
+        type: integer
+    type: object
+  model.JumlahNotifikasi:
+    properties:
+      belum_dibaca:
+        example: 3
+        type: integer
+    type: object
+  model.Layanan:
+    properties:
+      created_at:
+        type: string
+      deskripsi:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      jam_buka:
+        description: format "08:00"
+        type: string
+      jam_tutup:
+        description: format "16:00"
+        type: string
+      kode:
+        type: string
+      kuota_harian:
+        description: nil = tanpa kuota
+        type: integer
+      nama:
+        type: string
+      rata_durasi_menit:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  model.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  model.LogoutRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  model.Loket:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      layanan:
+        description: hasil JOIN, hanya untuk response
+        type: string
+      layanan_id:
+        type: integer
+      nama:
+        type: string
+      petugas:
+        description: hasil JOIN, hanya untuk response
+        type: string
+      petugas_id:
+        type: integer
+      status:
+        description: '"buka" | "tutup"'
+        type: string
+      updated_at:
+        type: string
+    type: object
   model.Notifikasi:
     properties:
       created_at:
@@ -74,6 +212,40 @@ definitions:
         type: integer
       user_id:
         type: integer
+    type: object
+  model.PapanAntrean:
+    properties:
+      menunggu:
+        items:
+          $ref: '#/definitions/model.Tiket'
+        type: array
+      sedang_dipanggil:
+        items:
+          $ref: '#/definitions/model.Tiket'
+        type: array
+    type: object
+  model.RefreshTokenRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  model.RegisterRequest:
+    properties:
+      email:
+        type: string
+      nama:
+        maxLength: 100
+        minLength: 2
+        type: string
+      password:
+        minLength: 6
+        type: string
+    required:
+    - email
+    - nama
+    - password
     type: object
   model.RiwayatTiket:
     properties:
@@ -126,6 +298,158 @@ definitions:
       total_tiket:
         type: integer
     type: object
+  model.Tiket:
+    properties:
+      diambil_at:
+        type: string
+      dipanggil_at:
+        type: string
+      id:
+        type: integer
+      kode:
+        description: contoh "A-012"
+        type: string
+      layanan_id:
+        type: integer
+      loket_id:
+        type: integer
+      nomor:
+        type: integer
+      selesai_at:
+        type: string
+      status:
+        type: string
+      tanggal:
+        type: string
+      user_id:
+        type: integer
+      version:
+        type: integer
+    type: object
+  model.TiketSaya:
+    properties:
+      diambil_at:
+        type: string
+      dipanggil_at:
+        type: string
+      id:
+        type: integer
+      kode:
+        description: contoh "A-012"
+        type: string
+      layanan:
+        type: string
+      layanan_id:
+        type: integer
+      loket:
+        type: string
+      loket_id:
+        type: integer
+      nomor:
+        type: integer
+      posisi:
+        description: jumlah orang yang masih menunggu di depannya
+        type: integer
+      selesai_at:
+        type: string
+      status:
+        type: string
+      tanggal:
+        type: string
+      user_id:
+        type: integer
+      version:
+        type: integer
+    type: object
+  model.TokenResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        description: Durasi masa berlaku token dalam detik
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        type: string
+      user:
+        $ref: '#/definitions/model.UserResponse'
+    type: object
+  model.UpdateLayananRequest:
+    properties:
+      deskripsi:
+        type: string
+      is_active:
+        type: boolean
+      jam_buka:
+        type: string
+      jam_tutup:
+        type: string
+      kode:
+        maxLength: 10
+        type: string
+      kuota_harian:
+        minimum: 0
+        type: integer
+      nama:
+        maxLength: 100
+        type: string
+      rata_durasi_menit:
+        minimum: 1
+        type: integer
+    required:
+    - jam_buka
+    - jam_tutup
+    - kode
+    - nama
+    - rata_durasi_menit
+    type: object
+  model.UpdateLoketRequest:
+    properties:
+      layanan_id:
+        type: integer
+      nama:
+        maxLength: 50
+        type: string
+      petugas_id:
+        type: integer
+    required:
+    - layanan_id
+    - nama
+    type: object
+  model.UpdateUserRoleRequest:
+    properties:
+      role_id:
+        type: integer
+    required:
+    - role_id
+    type: object
+  model.UpdateUserStatusRequest:
+    properties:
+      is_active:
+        type: boolean
+    required:
+    - is_active
+    type: object
+  model.UserResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      nama:
+        type: string
+      role_id:
+        type: integer
+      role_name:
+        type: string
+      updated_at:
+        type: string
+    type: object
   model.WebResponse:
     properties:
       data: {}
@@ -143,6 +467,839 @@ info:
   title: ANTRI.IN API
   version: 0.1.0
 paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Menukar email dan password dengan access token (JWT) serta refresh
+        token. Gunakan access token pada tombol Authorize (Bearer).
+      parameters:
+      - description: Kredensial
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TokenResponse'
+              type: object
+        "400":
+          description: Body tidak valid atau gagal validasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Email atau password salah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Login
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Mencabut refresh token milik pengguna yang sedang login. Token
+        milik pengguna lain ditolak.
+      parameters:
+      - description: Refresh token yang dicabut
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.LogoutRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.WebResponse'
+        "400":
+          description: Body tidak valid atau gagal validasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau refresh token bukan milik pengguna
+            ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Refresh token tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Logout
+      tags:
+      - auth
+  /auth/me:
+    get:
+      description: Mengembalikan profil pengguna yang sedang login beserta nama role-nya.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Pengguna tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Profil saya
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Menukar refresh token dengan access token dan refresh token baru
+        (rotasi). Refresh token lama langsung tidak berlaku, jadi pemakaian ulang
+        ditolak.
+      parameters:
+      - description: Refresh token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.RefreshTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TokenResponse'
+              type: object
+        "400":
+          description: Body tidak valid atau gagal validasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Refresh token tidak ditemukan, dicabut, atau kedaluwarsa
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Pengguna tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Perbarui token
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Pendaftaran mandiri oleh publik. Akun otomatis berperan "pengunjung"
+        dan berstatus aktif.
+      parameters:
+      - description: Data pendaftaran
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "400":
+          description: Body tidak valid atau gagal validasi
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Email sudah terdaftar
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Daftar akun baru
+      tags:
+      - auth
+  /layanan:
+    get:
+      description: Gunakan query aktif=true untuk hanya menampilkan layanan yang aktif.
+      parameters:
+      - description: Hanya layanan aktif
+        in: query
+        name: aktif
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Layanan'
+                  type: array
+              type: object
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar layanan
+      tags:
+      - layanan
+    post:
+      consumes:
+      - application/json
+      description: Khusus admin (permission layanan:manage). jam_buka dan jam_tutup
+        wajib berformat HH:MM dengan jam_buka < jam_tutup.
+      parameters:
+      - description: Data layanan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateLayananRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Layanan'
+              type: object
+        "400":
+          description: Body/validasi gagal, format jam salah, atau jam_buka tidak
+            lebih awal dari jam_tutup
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Kode layanan sudah dipakai
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat layanan baru
+      tags:
+      - layanan
+  /layanan/{id}:
+    delete:
+      description: 'Khusus admin (permission layanan:manage). Soft delete: layanan
+        tidak dihapus fisik.'
+      parameters:
+      - description: ID layanan
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  properties:
+                    id:
+                      type: integer
+                  type: object
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Layanan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Nonaktifkan layanan
+      tags:
+      - layanan
+    get:
+      parameters:
+      - description: ID layanan
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Layanan'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Layanan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail layanan
+      tags:
+      - layanan
+    put:
+      consumes:
+      - application/json
+      description: Khusus admin (permission layanan:manage). jam_buka dan jam_tutup
+        wajib berformat HH:MM dengan jam_buka < jam_tutup.
+      parameters:
+      - description: ID layanan
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data layanan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateLayananRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Layanan'
+              type: object
+        "400":
+          description: Body/validasi gagal atau format jam salah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Layanan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Kode layanan sudah dipakai
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah layanan
+      tags:
+      - layanan
+  /layanan/{id}/antrean:
+    get:
+      description: Berisi tiket yang sedang dipanggil dan yang masih menunggu pada
+        hari ini (WIB).
+      parameters:
+      - description: ID layanan
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.PapanAntrean'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Papan antrean layanan
+      tags:
+      - tiket
+  /layanan/{id}/tiket:
+    post:
+      description: Nomor unik per layanan per hari (WIB). Satu pengguna hanya boleh
+        punya satu tiket aktif per layanan per hari. Ditolak di luar jam operasional
+        layanan.
+      parameters:
+      - description: ID layanan
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Tiket'
+              type: object
+        "400":
+          description: ID tidak valid atau layanan sedang tidak aktif
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Layanan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Tiket aktif ganda, kuota habis (KUOTA_HABIS), atau layanan
+            tutup (LAYANAN_TUTUP)
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ambil nomor antrean
+      tags:
+      - tiket
+  /loket:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Loket'
+                  type: array
+              type: object
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar loket
+      tags:
+      - loket
+    post:
+      consumes:
+      - application/json
+      description: Khusus admin (permission loket:manage).
+      parameters:
+      - description: Data loket
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateLoketRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Loket'
+              type: object
+        "400":
+          description: Body tidak valid atau layanan tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat loket baru
+      tags:
+      - loket
+  /loket/{id}:
+    delete:
+      description: Khusus admin (permission loket:manage).
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  properties:
+                    id:
+                      type: integer
+                  type: object
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Hapus loket
+      tags:
+      - loket
+    get:
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Loket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail loket
+      tags:
+      - loket
+    put:
+      consumes:
+      - application/json
+      description: Khusus admin (permission loket:manage). petugas_id nullable.
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data loket
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateLoketRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Loket'
+              type: object
+        "400":
+          description: Body tidak valid, layanan/petugas tidak ditemukan, atau status
+            loket tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah loket
+      tags:
+      - loket
+  /loket/{id}/buka:
+    patch:
+      description: Admin bebas; petugas hanya boleh membuka loket yang ditugaskan
+        padanya. Loket tanpa petugas hanya boleh dibuka admin.
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Loket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Status loket sudah buka
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buka loket
+      tags:
+      - loket
+  /loket/{id}/panggil:
+    post:
+      description: Admin bebas; petugas hanya boleh memanggil di loket yang ditugaskan
+        padanya. Loket tanpa petugas hanya boleh dioperasikan admin.
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Tiket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan atau tidak ada antrean yang menunggu
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Loket sedang tutup
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Panggil antrean berikutnya
+      tags:
+      - tiket
+  /loket/{id}/tutup:
+    patch:
+      description: Admin bebas; petugas hanya boleh menutup loket yang ditugaskan
+        padanya. Loket tanpa petugas hanya boleh ditutup admin.
+      parameters:
+      - description: ID loket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Loket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Status loket sudah tutup
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tutup loket
+      tags:
+      - loket
   /notifikasi/{id}/baca:
     patch:
       parameters:
@@ -173,6 +1330,52 @@ paths:
       security:
       - BearerAuth: []
       summary: Menandai notifikasi sudah dibaca
+      tags:
+      - notifikasi
+  /notifikasi/baca-semua:
+    patch:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.HasilBacaSemua'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Menandai semua notifikasi sudah dibaca
+      tags:
+      - notifikasi
+  /notifikasi/jumlah-belum-dibaca:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.JumlahNotifikasi'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Jumlah notifikasi yang belum dibaca
       tags:
       - notifikasi
   /notifikasi/saya:
@@ -264,6 +1467,102 @@ paths:
       summary: Statistik harian sebuah layanan
       tags:
       - statistik
+  /tiket/{id}:
+    delete:
+      description: Hanya tiket milik pengguna yang login dan masih berstatus menunggu.
+      parameters:
+      - description: ID tiket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  properties:
+                    id:
+                      type: integer
+                  type: object
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tiket ini bukan milik pengguna
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Tiket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Tiket tidak berstatus menunggu atau sudah berubah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Batalkan tiket
+      tags:
+      - tiket
+    get:
+      description: Pengunjung hanya boleh melihat tiket miliknya; admin/petugas boleh
+        melihat semua tiket.
+      parameters:
+      - description: ID tiket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  properties:
+                    posisi:
+                      type: integer
+                    tiket:
+                      $ref: '#/definitions/model.Tiket'
+                  type: object
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Tiket ini bukan milik pengguna
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Tiket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail tiket
+      tags:
+      - tiket
   /tiket/{id}/estimasi:
     get:
       description: Orang di depan x rata-rata durasi layanan / jumlah loket buka.
@@ -308,6 +1607,100 @@ paths:
       summary: Estimasi waktu tunggu tiket
       tags:
       - tiket
+  /tiket/{id}/lewati:
+    post:
+      description: Admin bebas; petugas hanya boleh melewati tiket di loket yang ditugaskan
+        padanya.
+      parameters:
+      - description: ID tiket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Tiket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Tiket atau loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Status tiket bukan dipanggil atau sudah berubah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Lewati tiket
+      tags:
+      - tiket
+  /tiket/{id}/panggil-ulang:
+    post:
+      description: Admin bebas; petugas hanya boleh memanggil ulang tiket di loket
+        yang ditugaskan padanya.
+      parameters:
+      - description: ID tiket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Tiket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Tiket atau loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Status tiket bukan dipanggil/dilewati atau sudah berubah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Panggil ulang tiket
+      tags:
+      - tiket
   /tiket/{id}/riwayat:
     get:
       description: Dicatat oleh worker dari event outbox, diurutkan dari yang paling
@@ -345,6 +1738,317 @@ paths:
       summary: Riwayat perubahan status tiket
       tags:
       - tiket
+  /tiket/{id}/selesai:
+    post:
+      description: Admin bebas; petugas hanya boleh menyelesaikan tiket di loket yang
+        ditugaskan padanya.
+      parameters:
+      - description: ID tiket
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Tiket'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Bukan petugas loket ini
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Tiket atau loket tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Status tiket bukan dipanggil atau sudah berubah
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Selesaikan tiket
+      tags:
+      - tiket
+  /tiket/saya:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.TiketSaya'
+                  type: array
+              type: object
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar tiket milik pengguna yang login
+      tags:
+      - tiket
+  /users:
+    get:
+      description: Khusus admin (permission user:manage). Diurutkan berdasarkan id
+        naik; gunakan meta.next_cursor untuk halaman berikutnya.
+      parameters:
+      - default: 10
+        description: Jumlah per halaman (1-100)
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor dari meta.next_cursor
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.CursorResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.UserResponse'
+                  type: array
+              type: object
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar pengguna
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      description: Khusus admin (permission user:manage). Berbeda dengan register
+        publik, admin menentukan role_id.
+      parameters:
+      - description: Data pengguna baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "400":
+          description: Body tidak valid, gagal validasi, atau role tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Email sudah terdaftar
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Buat pengguna baru
+      tags:
+      - users
+  /users/{id}:
+    get:
+      description: Khusus admin (permission user:manage).
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "400":
+          description: Parameter id tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Pengguna tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail pengguna
+      tags:
+      - users
+  /users/{id}/role:
+    patch:
+      consumes:
+      - application/json
+      description: Khusus admin (permission user:manage). Admin aktif terakhir tidak
+        bisa diturunkan rolenya.
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Role baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateUserRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "400":
+          description: Parameter id/body tidak valid atau role tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Pengguna tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Tidak bisa mengubah admin terakhir
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ubah role pengguna
+      tags:
+      - users
+  /users/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: Khusus admin (permission user:manage). Menonaktifkan akun mencabut
+        semua refresh token-nya dan token akses langsung ditolak. Admin aktif terakhir
+        tidak bisa dinonaktifkan.
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Status baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateUserStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.UserResponse'
+              type: object
+        "400":
+          description: Parameter id/body tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Token tidak ada atau tidak valid
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "403":
+          description: Akun dinonaktifkan atau bukan admin
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Pengguna tidak ditemukan
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Tidak bisa mengubah admin terakhir
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Aktifkan atau nonaktifkan pengguna
+      tags:
+      - users
 securityDefinitions:
   BearerAuth:
     description: Isi dengan "Bearer <access_token>" dari endpoint login.

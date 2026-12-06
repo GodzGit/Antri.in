@@ -14,6 +14,8 @@ import (
 type notifikasiStore interface {
 	ListByUser(ctx context.Context, userID int64, cursor string, limit int) ([]model.Notifikasi, string, error)
 	MarkRead(ctx context.Context, id string, userID int64) (bool, error)
+	CountUnread(ctx context.Context, userID int64) (int64, error)
+	MarkAllRead(ctx context.Context, userID int64) (int64, error)
 }
 
 type NotifikasiService struct {
@@ -90,6 +92,50 @@ func (s *NotifikasiService) TandaiDibaca(c *fiber.Ctx) error {
 		return helper.NotFound("notifikasi tidak ditemukan")
 	}
 	return helper.Success(c, "notifikasi ditandai sudah dibaca", nil)
+}
+
+// JumlahBelumDibaca godoc
+//
+// @Summary   Jumlah notifikasi yang belum dibaca
+// @Tags      notifikasi
+// @Produce   json
+// @Success   200  {object}  model.WebResponse{data=model.JumlahNotifikasi}
+// @Failure   401  {object}  model.ErrorResponse
+// @Security  BearerAuth
+// @Router    /notifikasi/jumlah-belum-dibaca [get]
+func (s *NotifikasiService) JumlahBelumDibaca(c *fiber.Ctx) error {
+	userID, err := penggunaLogin(c)
+	if err != nil {
+		return err
+	}
+
+	n, err := s.repo.CountUnread(c.UserContext(), userID)
+	if err != nil {
+		return err
+	}
+	return helper.Success(c, "jumlah notifikasi belum dibaca", model.JumlahNotifikasi{BelumDibaca: n})
+}
+
+// TandaiSemuaDibaca godoc
+//
+// @Summary   Menandai semua notifikasi sudah dibaca
+// @Tags      notifikasi
+// @Produce   json
+// @Success   200  {object}  model.WebResponse{data=model.HasilBacaSemua}
+// @Failure   401  {object}  model.ErrorResponse
+// @Security  BearerAuth
+// @Router    /notifikasi/baca-semua [patch]
+func (s *NotifikasiService) TandaiSemuaDibaca(c *fiber.Ctx) error {
+	userID, err := penggunaLogin(c)
+	if err != nil {
+		return err
+	}
+
+	n, err := s.repo.MarkAllRead(c.UserContext(), userID)
+	if err != nil {
+		return err
+	}
+	return helper.Success(c, "semua notifikasi ditandai sudah dibaca", model.HasilBacaSemua{Diperbarui: n})
 }
 
 func penggunaLogin(c *fiber.Ctx) (int64, error) {

@@ -25,6 +25,8 @@ type fakeNotifikasiStore struct {
 	gotCursor string
 	gotLimit  int
 	gotMarkID string
+	jumlah    int64
+	jumlahErr error
 }
 
 func (f *fakeNotifikasiStore) ListByUser(_ context.Context, userID int64, cursor string, limit int) ([]model.Notifikasi, string, error) {
@@ -35,6 +37,16 @@ func (f *fakeNotifikasiStore) ListByUser(_ context.Context, userID int64, cursor
 func (f *fakeNotifikasiStore) MarkRead(_ context.Context, id string, userID int64) (bool, error) {
 	f.gotMarkID, f.gotUserID = id, userID
 	return f.found, f.markErr
+}
+
+func (f *fakeNotifikasiStore) CountUnread(_ context.Context, userID int64) (int64, error) {
+	f.gotUserID = userID
+	return f.jumlah, f.jumlahErr
+}
+
+func (f *fakeNotifikasiStore) MarkAllRead(_ context.Context, userID int64) (int64, error) {
+	f.gotUserID = userID
+	return f.jumlah, f.jumlahErr
 }
 
 func newNotifikasiApp(store *fakeNotifikasiStore, userID any) *fiber.App {
@@ -48,6 +60,8 @@ func newNotifikasiApp(store *fakeNotifikasiStore, userID any) *fiber.App {
 	}
 	app.Get("/notifikasi/saya", login, svc.ListSaya)
 	app.Patch("/notifikasi/:id/baca", login, svc.TandaiDibaca)
+	app.Get("/notifikasi/jumlah-belum-dibaca", login, svc.JumlahBelumDibaca)
+	app.Patch("/notifikasi/baca-semua", login, svc.TandaiSemuaDibaca)
 	return app
 }
 
@@ -149,6 +163,55 @@ func TestNotifikasiTandaiDibaca(t *testing.T) {
 			}
 			if store.gotMarkID != "665f1c2b9d3e4a0012345678" || store.gotUserID != 7 {
 				t.Fatalf("store dipanggil dengan id %q user %d", store.gotMarkID, store.gotUserID)
+			}
+		})
+	}
+}
+
+func TestNotifikasiJumlahDanBacaSemua(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		field      string
+		userID     any
+		store      fakeNotifikasiStore
+		wantStatus int
+		wantCode   string
+	}{
+		{name: "jumlah belum login", method: "GET", path: "/notifikasi/jumlah-belum-dibaca", userID: nil, wantStatus: 401, wantCode: "UNAUTHORIZED"},
+		{name: "jumlah error database", method: "GET", path: "/notifikasi/jumlah-belum-dibaca", userID: int64(7), store: fakeNotifikasiStore{jumlahErr: errors.New("mongo mati")}, wantStatus: 500, wantCode: "INTERNAL_ERROR"},
+		{name: "jumlah berhasil", method: "GET", path: "/notifikasi/jumlah-belum-dibaca", field: "belum_dibaca", userID: int64(7), store: fakeNotifikasiStore{jumlah: 3}, wantStatus: 200},
+		{name: "baca semua belum login", method: "PATCH", path: "/notifikasi/baca-semua", userID: nil, wantStatus: 401, wantCode: "UNAUTHORIZED"},
+		{name: "baca semua error database", method: "PATCH", path: "/notifikasi/baca-semua", userID: int64(7), store: fakeNotifikasiStore{jumlahErr: errors.New("mongo mati")}, wantStatus: 500, wantCode: "INTERNAL_ERROR"},
+		{name: "baca semua berhasil", method: "PATCH", path: "/notifikasi/baca-semua", field: "diperbarui", userID: int64(7), store: fakeNotifikasiStore{jumlah: 3}, wantStatus: 200},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := tt.store
+			app := newNotifikasiApp(&store, tt.userID)
+
+			resp, err := app.Test(httptest.NewRequest(tt.method, tt.path, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status = %d, mau %d", resp.StatusCode, tt.wantStatus)
+			}
+			body := readBody(t, resp.Body)
+			if tt.wantCode != "" {
+				code := body["error"].(map[string]any)["code"]
+				if code != tt.wantCode {
+					t.Fatalf("code = %v, mau %s", code, tt.wantCode)
+				}
+				return
+			}
+			if store.gotUserID != 7 {
+				t.Fatalf("store dipanggil dengan user %d, mau 7", store.gotUserID)
+			}
+			if got := body["data"].(map[string]any)[tt.field]; got != float64(3) {
+				t.Fatalf("data.%s = %v, mau 3", tt.field, got)
 			}
 		})
 	}

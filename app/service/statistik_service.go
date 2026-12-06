@@ -12,8 +12,6 @@ import (
 
 const ZonaWIB = "+07:00"
 
-var wib = time.FixedZone("WIB", 7*60*60)
-
 type layananCek interface {
 	LayananAda(ctx context.Context, id int64) (bool, error)
 }
@@ -54,8 +52,8 @@ func (s *StatistikService) Layanan(c *fiber.Ctx) error {
 		return err
 	}
 
-	tanggal := c.Query("tanggal", s.now().In(wib).Format(time.DateOnly))
-	dari, err := time.ParseInLocation(time.DateOnly, tanggal, wib)
+	tanggal := c.Query("tanggal", s.now().In(helper.WIB).Format(time.DateOnly))
+	dari, err := time.ParseInLocation(time.DateOnly, tanggal, helper.WIB)
 	if err != nil {
 		return helper.BadRequest("tanggal harus berformat YYYY-MM-DD")
 	}

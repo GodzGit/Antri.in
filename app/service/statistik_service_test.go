@@ -64,7 +64,7 @@ func (f *fakeStatistik) Statistik(_ context.Context, id int64, dari, sampai time
 	return model.StatistikLayanan{LayananID: id, TotalTiket: 4}, nil
 }
 
-var jamUji = time.Date(2026, 11, 13, 9, 0, 0, 0, wib)
+var jamUji = time.Date(2026, 11, 13, 9, 0, 0, 0, helper.WIB)
 
 func appUji(userID any, daftar func(app *fiber.App)) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: helper.Error})
@@ -188,8 +188,8 @@ func TestStatistikLayanan(t *testing.T) {
 		{name: "id bukan angka", path: "/statistik/layanan/x", wantStatus: 400},
 		{name: "tanggal salah format", path: "/statistik/layanan/1?tanggal=13-11-2026", ada: true, wantStatus: 400},
 		{name: "layanan tidak ada", path: "/statistik/layanan/1", wantStatus: 404},
-		{name: "default hari ini WIB", path: "/statistik/layanan/1", ada: true, wantStatus: 200, wantTanggal: "2026-11-13", wantDari: time.Date(2026, 11, 13, 0, 0, 0, 0, wib)},
-		{name: "tanggal dipilih", path: "/statistik/layanan/1?tanggal=2026-11-10", ada: true, wantStatus: 200, wantTanggal: "2026-11-10", wantDari: time.Date(2026, 11, 10, 0, 0, 0, 0, wib)},
+		{name: "default hari ini WIB", path: "/statistik/layanan/1", ada: true, wantStatus: 200, wantTanggal: "2026-11-13", wantDari: time.Date(2026, 11, 13, 0, 0, 0, 0, helper.WIB)},
+		{name: "tanggal dipilih", path: "/statistik/layanan/1?tanggal=2026-11-10", ada: true, wantStatus: 200, wantTanggal: "2026-11-10", wantDari: time.Date(2026, 11, 10, 0, 0, 0, 0, helper.WIB)},
 	}
 
 	for _, tt := range tests {

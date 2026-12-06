@@ -49,6 +49,7 @@ func NewNotifikasiRepository(db *mongo.Database) *NotifikasiRepository {
 func (r *NotifikasiRepository) EnsureIndexes(ctx context.Context) error {
 	_, err := r.col.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "_id", Value: -1}}},
+		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "dibaca", Value: 1}}},
 		{
 			Keys: bson.D{{Key: "event_key", Value: 1}},
 			Options: options.Index().SetUnique(true).
@@ -143,4 +144,22 @@ func (r *NotifikasiRepository) MarkRead(ctx context.Context, id string, userID i
 		return false, fmt.Errorf("menandai notifikasi: %w", err)
 	}
 	return res.MatchedCount > 0, nil
+}
+
+func (r *NotifikasiRepository) CountUnread(ctx context.Context, userID int64) (int64, error) {
+	n, err := r.col.CountDocuments(ctx, bson.D{{Key: "user_id", Value: userID}, {Key: "dibaca", Value: false}})
+	if err != nil {
+		return 0, fmt.Errorf("menghitung notifikasi belum dibaca: %w", err)
+	}
+	return n, nil
+}
+
+func (r *NotifikasiRepository) MarkAllRead(ctx context.Context, userID int64) (int64, error) {
+	res, err := r.col.UpdateMany(ctx,
+		bson.D{{Key: "user_id", Value: userID}, {Key: "dibaca", Value: false}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "dibaca", Value: true}}}})
+	if err != nil {
+		return 0, fmt.Errorf("menandai semua notifikasi: %w", err)
+	}
+	return res.ModifiedCount, nil
 }

@@ -11,3 +11,11 @@ type Notifikasi struct {
 	Dibaca    bool      `json:"dibaca"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type JumlahNotifikasi struct {
+	BelumDibaca int64 `json:"belum_dibaca" example:"3"`
+}
+
+type HasilBacaSemua struct {
+	Diperbarui int64 `json:"diperbarui" example:"3"`
+}
