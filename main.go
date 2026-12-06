@@ -110,7 +110,10 @@ func run() error {
 		ErrorHandler: middleware.ErrorHandler(),
 	})
 
+	app.Use(middleware.Recover())
+	app.Use(middleware.RequestID())
 	app.Use(middleware.Logger())
+	app.Use(middleware.CORS(os.Getenv("CORS_ALLOW_ORIGINS")))
 
 	// ===== Repository dan Service Layanan =====
 	layananRepo := repository.NewLayananRepository(pgPool)
