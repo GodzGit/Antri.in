@@ -28,7 +28,7 @@ type TiketStore interface {
 	PanggilBerikutnya(ctx context.Context, db repository.DBTX, layananID, loketID int64, tanggal time.Time) (*model.Tiket, error)
 	UbahStatus(ctx context.Context, db repository.DBTX, id int64, dari, ke string) (bool, error)
 	PanggilUlang(ctx context.Context, db repository.DBTX, id int64, loketID *int64) (bool, error)
-	Batal(ctx context.Context, id, userID int64) (bool, error)
+	Batal(ctx context.Context, db repository.DBTX, id, userID int64) (bool, error)
 	GetLoketInfo(ctx context.Context, loketID int64) (*model.LoketInfo, error)
 }
 
@@ -219,7 +219,7 @@ func (s *TiketService) Batal(c *fiber.Ctx) error {
 	}
 
 	err = s.txManager.WithTx(ctx, func(tx pgx.Tx) error {
-		ok, err := s.tiketRepo.Batal(ctx, id, userID)
+		ok, err := s.tiketRepo.Batal(ctx, tx, id, userID)
 		if err != nil {
 			return err
 		}
