@@ -255,8 +255,8 @@ func (r *TiketRepository) PanggilUlang(ctx context.Context, db DBTX, id int64, l
 }
 
 // Batal membatalkan tiket milik user, hanya kalau statusnya masih menunggu.
-func (r *TiketRepository) Batal(ctx context.Context, id, userID int64) (bool, error) {
-	tag, err := r.db.Exec(ctx, `
+func (r *TiketRepository) Batal(ctx context.Context, db DBTX, id, userID int64) (bool, error) {
+	tag, err := r.pickDB(db).Exec(ctx, `
 		UPDATE tiket SET status = 'batal', version = version + 1
 		WHERE id = $1 AND user_id = $2 AND status = 'menunggu'`, id, userID)
 	if err != nil {

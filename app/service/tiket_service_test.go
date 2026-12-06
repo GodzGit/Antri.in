@@ -30,6 +30,7 @@ type fakeTiketStore struct {
 
 	ubahOK       bool
 	batalOK      bool
+	batalDB      repository.DBTX
 	panggilOK    bool
 	panggilTiket *model.Tiket
 	panggilErr   error
@@ -87,7 +88,8 @@ func (f *fakeTiketStore) PanggilUlang(ctx context.Context, db repository.DBTX, i
 	return f.panggilOK, f.err
 }
 
-func (f *fakeTiketStore) Batal(ctx context.Context, id, userID int64) (bool, error) {
+func (f *fakeTiketStore) Batal(ctx context.Context, db repository.DBTX, id, userID int64) (bool, error) {
+	f.batalDB = db
 	return f.batalOK, f.err
 }
 
@@ -121,10 +123,11 @@ func (f *fakeOutbox) Insert(ctx context.Context, db repository.DBTX, eventType s
 }
 
 // fakeTx menjalankan callback transaksi tanpa database sungguhan.
-type fakeTx struct{}
+// tx bisa diisi sentinel untuk memastikan transaksi diteruskan ke repository.
+type fakeTx struct{ tx pgx.Tx }
 
-func (fakeTx) WithTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
-	return fn(nil)
+func (f fakeTx) WithTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	return fn(f.tx)
 }
 
 // ===================== Helper =====================
@@ -339,6 +342,24 @@ func TestBatal_Sukses(t *testing.T) {
 	}
 	if len(outbox.types) != 1 || outbox.types[0] != model.EventTiketDibatalkan {
 		t.Errorf("outbox = %v, mau [%s]", outbox.types, model.EventTiketDibatalkan)
+	}
+}
+
+// markerTx hanya dipakai sebagai penanda "ada transaksi", tidak pernah dieksekusi.
+type markerTx struct{ pgx.Tx }
+
+func TestBatal_PakaiTx(t *testing.T) {
+	tiket := &model.Tiket{ID: 5, UserID: 7, LayananID: 1, Status: model.StatusMenunggu}
+	store := &fakeTiketStore{tiket: tiket, batalOK: true}
+	svc := service.NewTiketService(store, &fakeLayananStore{}, &fakeOutbox{}, fakeTx{tx: markerTx{}})
+
+	code, _ := doRequest(t, newTiketApp(svc), "DELETE", "/api/tiket/5", "7")
+
+	if code != fiber.StatusOK {
+		t.Fatalf("status = %d, mau 200", code)
+	}
+	if store.batalDB == nil {
+		t.Fatal("Batal harus menerima transaksi dari WithTx, bukan nil")
 	}
 }
 
