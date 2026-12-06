@@ -1,11 +1,18 @@
 package route
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/GodzGit/Antri.in/app/service"
 	"github.com/GodzGit/Antri.in/helper"
 	"github.com/GodzGit/Antri.in/middleware"
+)
+
+const (
+	BatasLoginGagal   = 5
+	JendelaLoginGagal = time.Minute
 )
 
 // Deps menampung semua service yang dibutuhkan oleh route aplikasi.
@@ -39,6 +46,7 @@ func Setup(app *fiber.App, deps Deps, jwtSecret string) {
 	auth := middleware.Auth(jwtSecret, deps.UserStatus)
 
 	// ===== SLOT PENDAFTARAN ROUTE =====
+	api.Use("/auth/login", middleware.BatasiLogin(BatasLoginGagal, JendelaLoginGagal))
 	RegisterAuthRoutes(api, deps.Auth, auth)
 	RegisterUserRoutes(api, deps.User, auth)
 
