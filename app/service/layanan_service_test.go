@@ -163,6 +163,54 @@ func TestCreateLayanan_BodyKosong(t *testing.T) {
 	}
 }
 
+func TestCreateLayanan_JamTerbalik(t *testing.T) {
+	repo := &fakeLayananRepo{}
+	svc := service.NewLayananService(repo)
+
+	body := `{"kode":"A","nama":"Akademik","jam_buka":"16:00","jam_tutup":"08:00","rata_durasi_menit":5}`
+	code, resp := callLayanan(t, newLayananApp(svc), "POST", "/api/layanan", body)
+
+	if code != fiber.StatusBadRequest {
+		t.Fatalf("status = %d, mau 400", code)
+	}
+	if resp.Error == nil || resp.Error.Code != "BAD_REQUEST" {
+		t.Errorf("error = %+v, mau BAD_REQUEST", resp.Error)
+	}
+	if repo.created != nil {
+		t.Error("repository tidak boleh dipanggil saat jam tidak valid")
+	}
+}
+
+func TestCreateLayanan_FormatJamSalah(t *testing.T) {
+	repo := &fakeLayananRepo{}
+	svc := service.NewLayananService(repo)
+
+	body := `{"kode":"A","nama":"Akademik","jam_buka":"8:00","jam_tutup":"16:00","rata_durasi_menit":5}`
+	code, _ := callLayanan(t, newLayananApp(svc), "POST", "/api/layanan", body)
+
+	if code != fiber.StatusBadRequest {
+		t.Fatalf("status = %d, mau 400", code)
+	}
+	if repo.created != nil {
+		t.Error("repository tidak boleh dipanggil saat format jam salah")
+	}
+}
+
+func TestUpdateLayanan_JamTidakValid(t *testing.T) {
+	repo := &fakeLayananRepo{}
+	svc := service.NewLayananService(repo)
+
+	body := `{"kode":"B","nama":"Klinik","jam_buka":"15:00","jam_tutup":"09:00","rata_durasi_menit":8,"is_active":true}`
+	code, _ := callLayanan(t, newLayananApp(svc), "PUT", "/api/layanan/3", body)
+
+	if code != fiber.StatusBadRequest {
+		t.Fatalf("status = %d, mau 400", code)
+	}
+	if repo.updated != nil {
+		t.Error("repository tidak boleh dipanggil saat jam tidak valid")
+	}
+}
+
 func TestCreateLayanan_KodeDuplikat(t *testing.T) {
 	repo := &fakeLayananRepo{
 		createErr: &pgconn.PgError{Code: "23505", ConstraintName: "layanan_kode_key"},

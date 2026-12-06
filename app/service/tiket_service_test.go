@@ -15,6 +15,7 @@ import (
 	"github.com/GodzGit/Antri.in/app/model"
 	"github.com/GodzGit/Antri.in/app/repository"
 	"github.com/GodzGit/Antri.in/app/service"
+	"github.com/GodzGit/Antri.in/helper"
 	"github.com/GodzGit/Antri.in/middleware"
 )
 
@@ -234,6 +235,31 @@ func TestAmbilNomor_Sukses(t *testing.T) {
 	}
 	if len(outbox.types) != 1 || outbox.types[0] != model.EventTiketDiambil {
 		t.Errorf("outbox = %v, mau [%s]", outbox.types, model.EventTiketDiambil)
+	}
+}
+
+func TestAmbilNomor_LayananTutup(t *testing.T) {
+	now := helper.Sekarang()
+	buka := now.Add(time.Hour).Format("15:04")
+	tutup := now.Add(2 * time.Hour).Format("15:04")
+
+	store := &fakeTiketStore{nomor: 1}
+	outbox := &fakeOutbox{}
+	layanan := &fakeLayananStore{layanan: &model.Layanan{
+		ID: 1, Kode: "A", IsActive: true, JamBuka: &buka, JamTutup: &tutup,
+	}}
+
+	svc := service.NewTiketService(store, layanan, outbox, fakeTx{})
+	code, resp := doRequest(t, newTiketApp(svc), "POST", "/api/layanan/1/tiket", "7")
+
+	if code != fiber.StatusConflict {
+		t.Fatalf("status = %d, mau 409", code)
+	}
+	if resp.Error == nil || resp.Error.Code != "LAYANAN_TUTUP" {
+		t.Errorf("error = %+v, mau LAYANAN_TUTUP", resp.Error)
+	}
+	if store.inserted || len(outbox.types) != 0 {
+		t.Error("di luar jam operasional tidak boleh membuat tiket/outbox")
 	}
 }
 
