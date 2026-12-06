@@ -94,7 +94,7 @@ func (s *TiketService) AmbilNomor(c *fiber.Ctx) error {
 		return helper.BadRequest("layanan sedang tidak aktif")
 	}
 
-	tanggal := time.Now()
+	tanggal := helper.HariIni()
 	tiket := &model.Tiket{
 		LayananID: layananID,
 		UserID:    userID,
@@ -245,7 +245,7 @@ func (s *TiketService) Papan(c *fiber.Ctx) error {
 		return err
 	}
 
-	papan, err := s.tiketRepo.Papan(ctx, layananID, time.Now())
+	papan, err := s.tiketRepo.Papan(ctx, layananID, helper.HariIni())
 	if err != nil {
 		return err
 	}
@@ -276,7 +276,7 @@ func (s *TiketService) Panggil(c *fiber.Ctx) error {
 		return helper.Conflict("loket sedang tutup")
 	}
 
-	tanggal := time.Now()
+	tanggal := helper.HariIni()
 	var tiket *model.Tiket
 
 	err = s.txManager.WithTx(ctx, func(tx pgx.Tx) error {
