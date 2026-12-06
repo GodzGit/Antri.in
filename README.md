@@ -135,7 +135,7 @@ Token, ID, email pengguna uji, dan kode layanan diisi otomatis oleh script, sehi
 
   ```bash
   docker compose up -d
-  TEST_DATABASE_URL="postgres://postgres:password@localhost:5432/antriin?sslmode=disable" go test ./tests/...
+  TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/antriin?sslmode=disable" TEST_MONGO_URI="mongodb://localhost:27017" go test ./tests/...
   ```
 
 ## Tim — Kelompok 4
