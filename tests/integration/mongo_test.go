@@ -157,3 +157,56 @@ func TestNotifikasiIdempotenPerEvent(t *testing.T) {
 		t.Fatalf("notifikasi = %d, mau 3", len(items))
 	}
 }
+
+func TestNotifikasiJumlahBelumDibacaDanBacaSemua(t *testing.T) {
+	ctx := konteks(t)
+	repo := repository.NewNotifikasiRepository(mongoUji(t))
+	if err := repo.EnsureIndexes(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var pertama model.Notifikasi
+	for i, userID := range []int64{1, 1, 1, 2} {
+		n := model.Notifikasi{UserID: userID, TiketID: int64(i + 1), Judul: "Info", Pesan: "uji"}
+		if err := repo.Create(ctx, &n); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			pertama = n
+		}
+	}
+	if _, err := repo.MarkRead(ctx, pertama.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	jumlah := func(userID int64) int64 {
+		t.Helper()
+		n, err := repo.CountUnread(ctx, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := jumlah(1); n != 2 {
+		t.Fatalf("belum dibaca user 1 = %d, mau 2", n)
+	}
+
+	diperbarui, err := repo.MarkAllRead(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diperbarui != 2 {
+		t.Fatalf("diperbarui = %d, mau 2", diperbarui)
+	}
+	if n := jumlah(1); n != 0 {
+		t.Fatalf("belum dibaca user 1 setelah baca semua = %d, mau 0", n)
+	}
+	if n := jumlah(2); n != 1 {
+		t.Fatalf("notifikasi user 2 ikut berubah: belum dibaca = %d, mau 1", n)
+	}
+
+	diperbarui, err = repo.MarkAllRead(ctx, 1)
+	if err != nil || diperbarui != 0 {
+		t.Fatalf("baca semua kedua kali: diperbarui=%d err=%v, mau 0", diperbarui, err)
+	}
+}
