@@ -139,6 +139,7 @@ func (s *AuthService) Register(c *fiber.Ctx) error {
 // @Failure      400   {object}  model.ErrorResponse  "Body tidak valid atau gagal validasi"
 // @Failure      401   {object}  model.ErrorResponse  "Email atau password salah"
 // @Failure      403   {object}  model.ErrorResponse  "Akun dinonaktifkan"
+// @Failure      429   {object}  model.ErrorResponse  "Terlalu banyak percobaan login gagal (5 kali per menit untuk email dan IP yang sama)"
 // @Router       /auth/login [post]
 func (s *AuthService) Login(c *fiber.Ctx) error {
 	var req model.LoginRequest

@@ -9,6 +9,6 @@ import (
 // Format default mencatat: waktu, status, method, path, dan durasi.
 func Logger() fiber.Handler {
 	return logger.New(logger.Config{
-		Format: "[${time}] ${status} - ${latency} | ${method} ${path}\n",
+		Format: "[${time}] ${status} - ${latency} | ${method} ${path} | ${locals:requestid}\n",
 	})
 }
