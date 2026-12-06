@@ -73,6 +73,19 @@ func NewTiketService(
 // AmbilNomor menangani POST /api/layanan/:id/tiket
 // Seluruh proses berjalan dalam satu transaksi:
 // cek layanan & tiket aktif -> naikkan nomor harian -> cek kuota -> insert tiket -> outbox.
+//
+// @Summary      Ambil nomor antrean
+// @Description  Nomor unik per layanan per hari (WIB). Satu pengguna hanya boleh punya satu tiket aktif per layanan per hari. Ditolak di luar jam operasional layanan.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID layanan"
+// @Success      201  {object}  model.WebResponse{data=model.Tiket}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid atau layanan sedang tidak aktif"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      404  {object}  model.ErrorResponse  "Layanan tidak ditemukan"
+// @Failure      409  {object}  model.ErrorResponse  "Tiket aktif ganda, kuota habis (KUOTA_HABIS), atau layanan tutup (LAYANAN_TUTUP)"
+// @Security     BearerAuth
+// @Router       /layanan/{id}/tiket [post]
 func (s *TiketService) AmbilNomor(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -148,6 +161,14 @@ func (s *TiketService) AmbilNomor(c *fiber.Ctx) error {
 }
 
 // Saya menangani GET /api/tiket/saya
+//
+// @Summary      Daftar tiket milik pengguna yang login
+// @Tags         tiket
+// @Produce      json
+// @Success      200  {object}  model.WebResponse{data=[]model.TiketSaya}
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Security     BearerAuth
+// @Router       /tiket/saya [get]
 func (s *TiketService) Saya(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -165,6 +186,19 @@ func (s *TiketService) Saya(c *fiber.Ctx) error {
 }
 
 // Detail menangani GET /api/tiket/:id (termasuk posisi di antrean).
+//
+// @Summary      Detail tiket
+// @Description  Pengunjung hanya boleh melihat tiket miliknya; admin/petugas boleh melihat semua tiket.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID tiket"
+// @Success      200  {object}  model.WebResponse{data=object{tiket=model.Tiket,posisi=int}}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Tiket ini bukan milik pengguna"
+// @Failure      404  {object}  model.ErrorResponse  "Tiket tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /tiket/{id} [get]
 func (s *TiketService) Detail(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -199,6 +233,20 @@ func (s *TiketService) Detail(c *fiber.Ctx) error {
 }
 
 // Batal menangani DELETE /api/tiket/:id (hanya tiket berstatus menunggu).
+//
+// @Summary      Batalkan tiket
+// @Description  Hanya tiket milik pengguna yang login dan masih berstatus menunggu.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID tiket"
+// @Success      200  {object}  model.WebResponse{data=object{id=int}}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Tiket ini bukan milik pengguna"
+// @Failure      404  {object}  model.ErrorResponse  "Tiket tidak ditemukan"
+// @Failure      409  {object}  model.ErrorResponse  "Tiket tidak berstatus menunggu atau sudah berubah"
+// @Security     BearerAuth
+// @Router       /tiket/{id} [delete]
 func (s *TiketService) Batal(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -242,6 +290,17 @@ func (s *TiketService) Batal(c *fiber.Ctx) error {
 }
 
 // Papan menangani GET /api/layanan/:id/antrean
+//
+// @Summary      Papan antrean layanan
+// @Description  Berisi tiket yang sedang dipanggil dan yang masih menunggu pada hari ini (WIB).
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID layanan"
+// @Success      200  {object}  model.WebResponse{data=model.PapanAntrean}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Security     BearerAuth
+// @Router       /layanan/{id}/antrean [get]
 func (s *TiketService) Papan(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -259,6 +318,20 @@ func (s *TiketService) Papan(c *fiber.Ctx) error {
 }
 
 // Panggil menangani POST /api/loket/:id/panggil
+//
+// @Summary      Panggil antrean berikutnya
+// @Description  Admin bebas; petugas hanya boleh memanggil di loket yang ditugaskan padanya. Loket tanpa petugas hanya boleh dioperasikan admin.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID loket"
+// @Success      200  {object}  model.WebResponse{data=model.Tiket}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Bukan petugas loket ini"
+// @Failure      404  {object}  model.ErrorResponse  "Loket tidak ditemukan atau tidak ada antrean yang menunggu"
+// @Failure      409  {object}  model.ErrorResponse  "Loket sedang tutup"
+// @Security     BearerAuth
+// @Router       /loket/{id}/panggil [post]
 func (s *TiketService) Panggil(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -305,17 +378,59 @@ func (s *TiketService) Panggil(c *fiber.Ctx) error {
 }
 
 // Selesai menangani POST /api/tiket/:id/selesai (dipanggil -> selesai).
+//
+// @Summary      Selesaikan tiket
+// @Description  Admin bebas; petugas hanya boleh menyelesaikan tiket di loket yang ditugaskan padanya.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID tiket"
+// @Success      200  {object}  model.WebResponse{data=model.Tiket}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Bukan petugas loket ini"
+// @Failure      404  {object}  model.ErrorResponse  "Tiket atau loket tidak ditemukan"
+// @Failure      409  {object}  model.ErrorResponse  "Status tiket bukan dipanggil atau sudah berubah"
+// @Security     BearerAuth
+// @Router       /tiket/{id}/selesai [post]
 func (s *TiketService) Selesai(c *fiber.Ctx) error {
 	return s.ubahStatus(c, model.StatusDipanggil, model.StatusSelesai, model.EventTiketSelesai)
 }
 
 // Lewati menangani POST /api/tiket/:id/lewati (dipanggil -> dilewati).
+//
+// @Summary      Lewati tiket
+// @Description  Admin bebas; petugas hanya boleh melewati tiket di loket yang ditugaskan padanya.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID tiket"
+// @Success      200  {object}  model.WebResponse{data=model.Tiket}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Bukan petugas loket ini"
+// @Failure      404  {object}  model.ErrorResponse  "Tiket atau loket tidak ditemukan"
+// @Failure      409  {object}  model.ErrorResponse  "Status tiket bukan dipanggil atau sudah berubah"
+// @Security     BearerAuth
+// @Router       /tiket/{id}/lewati [post]
 func (s *TiketService) Lewati(c *fiber.Ctx) error {
 	return s.ubahStatus(c, model.StatusDipanggil, model.StatusDilewati, model.EventTiketDilewati)
 }
 
 // PanggilUlang menangani POST /api/tiket/:id/panggil-ulang
 // (dipanggil/dilewati -> dipanggil).
+//
+// @Summary      Panggil ulang tiket
+// @Description  Admin bebas; petugas hanya boleh memanggil ulang tiket di loket yang ditugaskan padanya.
+// @Tags         tiket
+// @Produce      json
+// @Param        id   path      int  true  "ID tiket"
+// @Success      200  {object}  model.WebResponse{data=model.Tiket}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Bukan petugas loket ini"
+// @Failure      404  {object}  model.ErrorResponse  "Tiket atau loket tidak ditemukan"
+// @Failure      409  {object}  model.ErrorResponse  "Status tiket bukan dipanggil/dilewati atau sudah berubah"
+// @Security     BearerAuth
+// @Router       /tiket/{id}/panggil-ulang [post]
 func (s *TiketService) PanggilUlang(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
