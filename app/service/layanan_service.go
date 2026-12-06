@@ -36,6 +36,16 @@ func NewLayananService(repo LayananStore) *LayananService {
 
 // List menangani GET /api/layanan
 // Query opsional: ?aktif=true untuk hanya menampilkan layanan aktif.
+//
+// @Summary      Daftar layanan
+// @Description  Gunakan query aktif=true untuk hanya menampilkan layanan yang aktif.
+// @Tags         layanan
+// @Produce      json
+// @Param        aktif  query     bool  false  "Hanya layanan aktif"
+// @Success      200     {object}  model.WebResponse{data=[]model.Layanan}
+// @Failure      401     {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Security     BearerAuth
+// @Router       /layanan [get]
 func (s *LayananService) List(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -50,6 +60,17 @@ func (s *LayananService) List(c *fiber.Ctx) error {
 }
 
 // Get menangani GET /api/layanan/:id
+//
+// @Summary      Detail layanan
+// @Tags         layanan
+// @Produce      json
+// @Param        id   path      int  true  "ID layanan"
+// @Success      200  {object}  model.WebResponse{data=model.Layanan}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      404  {object}  model.ErrorResponse  "Layanan tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /layanan/{id} [get]
 func (s *LayananService) Get(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -67,6 +88,20 @@ func (s *LayananService) Get(c *fiber.Ctx) error {
 }
 
 // Create menangani POST /api/layanan
+//
+// @Summary      Buat layanan baru
+// @Description  Khusus admin (permission layanan:manage). jam_buka dan jam_tutup wajib berformat HH:MM dengan jam_buka < jam_tutup.
+// @Tags         layanan
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.CreateLayananRequest  true  "Data layanan"
+// @Success      201   {object}  model.WebResponse{data=model.Layanan}
+// @Failure      400   {object}  model.ErrorResponse  "Body/validasi gagal, format jam salah, atau jam_buka tidak lebih awal dari jam_tutup"
+// @Failure      401   {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403   {object}  model.ErrorResponse  "Bukan admin"
+// @Failure      409   {object}  model.ErrorResponse  "Kode layanan sudah dipakai"
+// @Security     BearerAuth
+// @Router       /layanan [post]
 func (s *LayananService) Create(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -100,6 +135,22 @@ func (s *LayananService) Create(c *fiber.Ctx) error {
 }
 
 // Update menangani PUT /api/layanan/:id
+//
+// @Summary      Ubah layanan
+// @Description  Khusus admin (permission layanan:manage). jam_buka dan jam_tutup wajib berformat HH:MM dengan jam_buka < jam_tutup.
+// @Tags         layanan
+// @Accept       json
+// @Produce      json
+// @Param        id    path      int                         true  "ID layanan"
+// @Param        body  body      model.UpdateLayananRequest  true  "Data layanan"
+// @Success      200   {object}  model.WebResponse{data=model.Layanan}
+// @Failure      400   {object}  model.ErrorResponse  "Body/validasi gagal atau format jam salah"
+// @Failure      401   {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403   {object}  model.ErrorResponse  "Bukan admin"
+// @Failure      404   {object}  model.ErrorResponse  "Layanan tidak ditemukan"
+// @Failure      409   {object}  model.ErrorResponse  "Kode layanan sudah dipakai"
+// @Security     BearerAuth
+// @Router       /layanan/{id} [put]
 func (s *LayananService) Update(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
@@ -145,6 +196,19 @@ func (s *LayananService) Update(c *fiber.Ctx) error {
 }
 
 // Delete menangani DELETE /api/layanan/:id (soft delete).
+//
+// @Summary      Nonaktifkan layanan
+// @Description  Khusus admin (permission layanan:manage). Soft delete: layanan tidak dihapus fisik.
+// @Tags         layanan
+// @Produce      json
+// @Param        id   path      int  true  "ID layanan"
+// @Success      200  {object}  model.WebResponse{data=object{id=int}}
+// @Failure      400  {object}  model.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  model.ErrorResponse  "Token tidak ada atau tidak valid"
+// @Failure      403  {object}  model.ErrorResponse  "Bukan admin"
+// @Failure      404  {object}  model.ErrorResponse  "Layanan tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /layanan/{id} [delete]
 func (s *LayananService) Delete(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 
