@@ -14,7 +14,7 @@ import (
 //	POST /layanan/:id/tiket    -> tiket:create
 //	GET  /layanan/:id/antrean  -> antrean:read
 //	GET  /tiket/saya           -> tiket:read:own
-//	GET  /tiket/:id            -> tiket:read:own
+//	GET  /tiket/:id            -> antrean:read (kepemilikan dicek di service)
 //	DELETE /tiket/:id          -> tiket:read:own
 //	POST /loket/:id/panggil, /tiket/:id/selesai, /lewati, /panggil-ulang -> loket:operate
 //
@@ -27,7 +27,9 @@ func RegisterTiketRoutes(api fiber.Router, svc *service.TiketService, auth fiber
 
 	// /tiket/saya harus didaftarkan sebelum /tiket/:id
 	api.Get("/tiket/saya", auth, can(model.PermissionTiketReadOwn), svc.Saya)
-	api.Get("/tiket/:id", auth, can(model.PermissionTiketReadOwn), svc.Detail)
+	// Pengunjung hanya tiket miliknya; admin/petugas boleh semua (dicek di service),
+	// jadi permission-nya antrean:read yang dimiliki ketiga role.
+	api.Get("/tiket/:id", auth, can(model.PermissionAntreanRead), svc.Detail)
 	api.Delete("/tiket/:id", auth, can(model.PermissionTiketReadOwn), svc.Batal)
 
 	// Petugas
