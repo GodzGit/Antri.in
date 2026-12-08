@@ -1173,7 +1173,7 @@
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "pm.test('data.id sesuai tiket_id', () => pm.expect(String(json.data.id)).to.eql(pm.collectionVariables.get('tiket_id')));"
+                  "pm.test('data.id sesuai tiket_id', () => pm.expect(String(json.data.id)).to.eql(String(pm.collectionVariables.get('tiket_id'))));"
                 ]
               }
             }
@@ -1481,7 +1481,7 @@
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "pm.test('data.id sesuai tiket3_id', () => pm.expect(String(json.data.id)).to.eql(pm.collectionVariables.get('tiket3_id')));"
+                  "pm.test('data.id sesuai tiket3_id', () => pm.expect(String(json.data.id)).to.eql(String(pm.collectionVariables.get('tiket3_id'))));"
                 ]
               }
             }
