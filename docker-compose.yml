@@ -11,6 +11,8 @@ services:
       - .env
     environment:
       - DB_HOST=postgres
+      # .env memakai password PostgreSQL lokal, container pakai POSTGRES_PASSWORD compose
+      - DB_PASSWORD=postgres
       - MONGO_URI=mongodb://mongo:27017
       - REDIS_ADDR=redis:6379
     depends_on:
